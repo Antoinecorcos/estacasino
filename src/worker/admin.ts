@@ -9,7 +9,7 @@ import { cloturerClassement, lireLigne, oublierEvenements } from "./evenements";
 import { distribuerRecompensesSaison, validerRecompenses } from "./saisons";
 import type { Choix, Rencontre, VisibiliteParis } from "../shared/paris";
 import { annulerRencontre, changerVisibiliteParis, lireSaisieRencontre, reglerRencontre, visibiliteParis } from "./paris";
-import { dernierBilan, etatCompte, rafraichirCotes, requetesDuJour, selectionnerJour } from "./foot";
+import { dernierBilan, etatCompte, journalApi, rafraichirCotes, requetesDuJour, selectionnerJour } from "./foot";
 import { jourParis } from "./economie";
 import type { Env } from "./env";
 
@@ -371,7 +371,7 @@ admin.get("/paris", async (c) => {
   return c.json({
     visibilite: await visibiliteParis(c.env.DB),
     rencontres: r.results,
-    auto: { cle: !!c.env.API_FOOTBALL_KEY, bilan: await dernierBilan(c.env.DB), requetes: await requetesDuJour(c.env.DB) },
+    auto: { cle: !!c.env.API_FOOTBALL_KEY, bilan: await dernierBilan(c.env.DB), requetes: await requetesDuJour(c.env.DB), journal: await journalApi(c.env.DB) },
   });
 });
 
@@ -388,7 +388,7 @@ admin.post("/paris/auto/tester", async (c) => {
 admin.post("/paris/auto/selectionner", async (c) => {
   const { jour } = (await c.req.json().catch(() => ({}))) as { jour?: "aujourdhui" | "demain" };
   const cible = jourParis(Date.now() + (jour === "aujourdhui" ? 0 : 24 * 3600 * 1000));
-  const bilan = await selectionnerJour(c.env, cible);
+  const bilan = await selectionnerJour(c.env, cible, 45_000); // l'admin patiente (bouton « Recherche en cours »)
   await journaliser(c, "paris_selection", null, { motif: `${cible} : ${bilan.retenus.join(", ") || bilan.erreur || "aucun match retenu"}` });
   return bilan.erreur ? c.json({ erreur: bilan.erreur, bilan }, 502) : c.json({ ok: true, bilan });
 });

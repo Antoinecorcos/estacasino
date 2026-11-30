@@ -14,6 +14,7 @@ interface Auto {
   cle: boolean;
   requetes: number;
   bilan: { jour: string; le: number; matchsDuJour: number; candidats: number; retenus: string[]; erreur?: string } | null;
+  journal: { le: number; chemin: string; statut: number; parMinute?: number | null; restant?: number | null; erreur?: string }[];
 }
 
 const VIS: { id: VisibiliteParis; nom: string }[] = [
@@ -166,6 +167,19 @@ export function AdminParis() {
               <button type="button" className="btn btn-petit" disabled={occupe} onClick={() => void selectionner("demain")}>Chercher les matchs de demain</button>
               <button type="button" className="btn btn-petit" disabled={occupe} onClick={() => void selectionner("aujourdhui")}>… d'aujourd'hui</button>
             </div>
+              {donnees.auto.journal.length > 0 && (
+                <details className="journal-api">
+                  <summary>Journal des appels à API-Football</summary>
+                  {donnees.auto.journal.map((l, i) => (
+                    <div key={i} className={l.erreur ? "accent" : "muet"}>
+                      {new Date(l.le).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })} · {l.chemin}
+                      {l.statut ? ` · ${l.statut}` : ""}
+                      {l.parMinute != null ? ` · minute : ${l.restant ?? "?"} / ${l.parMinute}` : ""}
+                      {l.erreur ? ` · ${l.erreur}` : ""}
+                    </div>
+                  ))}
+                </details>
+              )}
           </>
         )}
       </div>

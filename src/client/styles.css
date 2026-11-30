@@ -998,3 +998,6 @@ input[type="range"] { accent-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .bilan-fond *, .bilan-fond { animation-duration: 0.01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; } }
 .bilan-carte, .bilan-palmares .palmares-champion > * { min-width: 0; }
 .bilan-palmares .palmares-champion { flex-wrap: wrap; }
+.journal-api { font-size: 12px; }
+.journal-api summary { cursor: pointer; color: var(--muet); font-size: 13px; margin-bottom: 4px; }
+.journal-api div { padding: 2px 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }

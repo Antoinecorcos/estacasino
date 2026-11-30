@@ -31,7 +31,7 @@ const URL_API = "https://v3.football.api-sports.io";
 const QUOTA_JOUR = 90;
 const PAR_MINUTE = 8;
 const ESPACEMENT = 7_000;
-const REESSAI_SELECTION = 30 * 60_000;
+const REESSAI_SELECTION = 14 * 60_000; // la tâche suivante (toutes les 15 minutes) retente
 const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class ErreurApiFoot extends Error {}
@@ -71,7 +71,12 @@ async function attendreCreneau(db: D1Database, attenteMax: number): Promise<void
       await ecrireConfig(db, "api_football_minute", JSON.stringify([...recentes, now]));
       return;
     }
-    if (now + attente > limite) throw new ErreurApiFoot(`API-Football limite le nombre de requêtes par minute (encore ${Math.ceil(attente / 1000)} s d'attente).`);
+    if (now + attente > limite) {
+      const b = JSON.parse((await lireConfig(db, "api_football_blocage")) ?? "null") as { le: number; motif: string } | null;
+      const motif = b && b.le > now - 60_000 ? ` API-Football a demandé de ralentir à ${heureCourte(b.le)} (« ${b.motif} »).` : "";
+      await noterJournal(db, { le: now, chemin: "(attente)", statut: 0, erreur: `encore ${Math.ceil(attente / 1000)} s à attendre${motif}` });
+      throw new ErreurApiFoot(`Trop de requêtes vers API-Football en une minute : encore ${Math.ceil(attente / 1000)} s d'attente.${motif}`);
+    }
     await dormir(attente);
   }
 }
@@ -80,8 +85,28 @@ async function attendreCreneau(db: D1Database, attenteMax: number): Promise<void
 let dernieresLimites: { parMinute: number | null; restantMinute: number | null } = { parMinute: null, restantMinute: null };
 
 /** Après un refus « trop de requêtes » de l'API : la minute en cours est considérée comme pleine. */
-async function minutePleine(db: D1Database): Promise<void> {
+async function minutePleine(db: D1Database, motif: string): Promise<void> {
   await ecrireConfig(db, "api_football_minute", JSON.stringify(Array(PAR_MINUTE).fill(Date.now())));
+  await ecrireConfig(db, "api_football_blocage", JSON.stringify({ le: Date.now(), motif }));
+}
+
+const heureCourte = (ms: number) => new Date(ms).toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+/** Journal des 25 derniers appels (affiché dans l'Admin, pour comprendre un refus de l'API). */
+export interface LigneJournalApi {
+  le: number;
+  chemin: string;
+  statut: number;
+  parMinute?: number | null;
+  restant?: number | null;
+  erreur?: string;
+}
+async function noterJournal(db: D1Database, l: LigneJournalApi): Promise<void> {
+  const j = JSON.parse((await lireConfig(db, "api_football_journal")) ?? "[]") as LigneJournalApi[];
+  await ecrireConfig(db, "api_football_journal", JSON.stringify([l, ...j].slice(0, 25)));
+}
+export async function journalApi(db: D1Database): Promise<LigneJournalApi[]> {
+  return JSON.parse((await lireConfig(db, "api_football_journal")) ?? "[]") as LigneJournalApi[];
 }
 
 export async function requetesDuJour(db: D1Database): Promise<number> {
@@ -107,11 +132,15 @@ export async function appelApi<T = unknown>(env: Env, chemin: string, params: Re
     const messages = Array.isArray(e) ? e.map(String) : e && typeof e === "object" ? Object.values(e).map(String) : [];
     const entete = (n: string) => (rep.headers.get(n) === null ? null : Number(rep.headers.get(n)));
     dernieresLimites = { parMinute: entete("x-ratelimit-limit"), restantMinute: entete("x-ratelimit-remaining") };
-    if (dernieresLimites.restantMinute !== null && dernieresLimites.restantMinute <= 0) await minutePleine(env.DB);
+    await noterJournal(env.DB, {
+      le: Date.now(), chemin: `${chemin}${url.search}`, statut: rep.status, parMinute: dernieresLimites.parMinute, restant: dernieresLimites.restantMinute,
+      ...(messages.length ? { erreur: messages.join(" · ").slice(0, 200) } : !json ? { erreur: "réponse illisible" } : {}),
+    });
+    if (dernieresLimites.restantMinute !== null && dernieresLimites.restantMinute <= 0) await minutePleine(env.DB, "plus aucune requête restante pour cette minute");
     const tropVite = rep.status === 429 || messages.some((m) => /rate ?limit|too many|per minute/i.test(m));
     if (tropVite) {
       console.warn("API-Football refuse (limite) :", rep.status, messages.join(" · "));
-      await minutePleine(env.DB);
+      await minutePleine(env.DB, messages.join(" · ").slice(0, 160) || `code ${rep.status}`);
       if (essai === 0) continue;
       throw new ErreurApiFoot(`API-Football limite les requêtes (« ${messages.join(" · ") || `code ${rep.status}`} »). Nouvel essai automatique un peu plus tard.`);
     }
