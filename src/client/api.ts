@@ -36,6 +36,14 @@ export interface Moi {
   evenements?: { id: number; type: string; titre: string; debut: number; fin: number; test: boolean }[];
   /** Palmarès de la saison qui vient de se terminer (pendant 7 jours). */
   palmares?: { saison: string; champions: { titre: string; pseudo: string; jetons: number }[] } | null;
+  /** Bilan de la saison terminée, tant que le joueur ne l'a pas vu (animation de première connexion). */
+  bilanSaison?: {
+    saisonId: number;
+    saison: string;
+    suivante: string | null;
+    champions: { titre: string; pseudo: string; jetons: number }[];
+    moi: { gains: number; parties: number; rang: number | null; classes: number; titres: string[]; jetons: number };
+  };
   /** Présent seulement quand l'option « paris sportifs » est activée pour ce joueur. */
   paris?: boolean;
 }

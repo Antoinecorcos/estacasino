@@ -37,7 +37,7 @@ import { creerSessionCheckout, type SessionCheckoutTerminee, verifierSignatureWe
 
 import { admin } from "./admin";
 import { notifications, tacheNotifications } from "./notifications";
-import { badgesSaisonPrecedente, palmaresRecent, tacheSaisons } from "./saisons";
+import { badgesSaisonPrecedente, bilanSaisonPour, palmaresRecent, tacheSaisons } from "./saisons";
 import { paris, parisVisibles, visibiliteParis } from "./paris";
 import { tacheParisFoot } from "./foot";
 import { boosts, evenements, evenementsPour, tacheEvenements } from "./evenements";
@@ -311,9 +311,10 @@ app.get("/moi", async (c) => {
   const forfait = await aForfait(c.env.DB, moi.id);
   const evts = await evenementsPour(c.env.DB, moi.role);
   const mult = await boosts(c.env.DB, moi.role);
-  const j = await c.env.DB.prepare("SELECT bonus_dernier, bonus_serie, filet_dernier, theme FROM joueurs WHERE id = ?")
+  const j = await c.env.DB.prepare("SELECT bonus_dernier, bonus_serie, filet_dernier, theme, cree_le, bilan_vu FROM joueurs WHERE id = ?")
     .bind(moi.id)
-    .first<{ bonus_dernier: string | null; bonus_serie: number; filet_dernier: number | null; theme: string }>();
+    .first<{ bonus_dernier: string | null; bonus_serie: number; filet_dernier: number | null; theme: string; cree_le: number; bilan_vu: number | null }>();
+  const bilanSaison = j ? await bilanSaisonPour(c.env.DB, moi.id, j.cree_le, j.bilan_vu) : null;
   const { saison, gains, parties, rang, ligue } = await situationSaison(c.env.DB, moi.id);
   const suivante = ligueSuivante(ligue);
   const inventaire = await c.env.DB.prepare("SELECT piece FROM inventaire WHERE joueur_id = ?").bind(moi.id).all<{ piece: string }>();
@@ -339,9 +340,20 @@ app.get("/moi", async (c) => {
     evenements: evts.map((e) => ({ id: e.id, type: e.type, titre: e.titre, debut: e.debut, fin: e.fin, test: e.visibilite === "admins" })),
     // Palmarès de la saison qui vient de se terminer (7 jours), pour la carte du lobby.
     palmares: await palmaresRecent(c.env.DB),
+    // Bilan de la saison terminée, pas encore vu par ce joueur (animation à sa première connexion).
+    ...(bilanSaison ? { bilanSaison } : {}),
     // Paris sportifs : n'apparaît que lorsque l'option est activée pour ce joueur.
     ...((await parisVisibles(c.env.DB, moi.role)) ? { paris: true } : {}),
   });
+});
+
+app.post("/saison/bilan-vu", async (c) => {
+  const moi = await exigerJoueur(c);
+  if (moi instanceof Response) return moi;
+  const { saison } = (await c.req.json().catch(() => ({}))) as { saison?: number };
+  if (!Number.isInteger(saison) || saison! < 1) return c.json({ erreur: "Saison invalide." }, 400);
+  await c.env.DB.prepare("UPDATE joueurs SET bilan_vu = MAX(COALESCE(bilan_vu, 0), ?) WHERE id = ?").bind(saison, moi.id).run();
+  return c.json({ ok: true });
 });
 
 app.post("/bonus/quotidien", async (c) => {

@@ -156,3 +156,73 @@ export async function palmaresRecent(db: D1Database): Promise<PalmaresRecent | n
   palmaresEnCache = { valeur, expire: now + 60_000 };
   return valeur;
 }
+
+// ───────── Bilan de fin de saison (animation à la première connexion de la saison suivante) ─────────
+
+export interface BilanSaison {
+  saisonId: number;
+  saison: string;
+  suivante: string | null;
+  champions: { titre: TitrePalmares; pseudo: string; jetons: number }[];
+  moi: { gains: number; parties: number; rang: number | null; classes: number; titres: TitrePalmares[]; jetons: number };
+}
+
+let derniereRecompensee: { valeur: { id: number; nom: string; fin: number } | null; expire: number } | null = null;
+
+/**
+ * Bilan de la dernière saison récompensée, pour un joueur qui ne l'a pas encore vu : pendant 30 jours,
+ * et seulement si son compte existait pendant cette saison.
+ */
+export async function bilanSaisonPour(db: D1Database, joueurId: string, creeLe: number, vu: number | null): Promise<BilanSaison | null> {
+  const now = Date.now();
+  if (!derniereRecompensee || derniereRecompensee.expire <= now) {
+    const valeur = await db
+      .prepare("SELECT id, nom, fin FROM saisons WHERE recompenses_le IS NOT NULL AND recompenses_le > ? AND fin <= ? ORDER BY id DESC LIMIT 1")
+      .bind(now - 30 * 86_400_000, now)
+      .first<{ id: number; nom: string; fin: number }>();
+    derniereRecompensee = { valeur, expire: now + 60_000 };
+  }
+  const s = derniereRecompensee.valeur;
+  if (!s || (vu ?? 0) >= s.id || creeLe >= s.fin) return null;
+
+  const champions = await db
+    .prepare(
+      `SELECT p.titre, j.pseudo, p.jetons, p.joueur_id FROM palmares p JOIN joueurs j ON j.id = p.joueur_id WHERE p.saison_id = ?
+       ORDER BY CASE p.titre WHEN 'general' THEN 0 WHEN 'blackjack' THEN 1 WHEN 'roulette' THEN 2 WHEN 'poker' THEN 3 WHEN 'machine' THEN 4 ELSE 5 END`,
+    )
+    .bind(s.id)
+    .all<{ titre: TitrePalmares; pseudo: string; jetons: number; joueur_id: string }>();
+  const st = await db.prepare("SELECT gains_nets, mains FROM stats_saison WHERE joueur_id = ? AND saison_id = ?").bind(joueurId, s.id).first<{ gains_nets: number; mains: number }>();
+  const gains = st?.gains_nets ?? 0;
+  const parties = st?.mains ?? 0;
+  const classes = (
+    await db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM stats_saison s JOIN joueurs j ON j.id = s.joueur_id
+         WHERE s.saison_id = ? AND s.mains >= ? AND j.suspendu = 0 AND j.supprime_le IS NULL`,
+      )
+      .bind(s.id, CLASSEMENT_MIN_PARTIES)
+      .first<{ n: number }>()
+  )?.n ?? 0;
+  let rang: number | null = null;
+  if (parties >= CLASSEMENT_MIN_PARTIES) {
+    rang = (
+      await db
+        .prepare(
+          `SELECT COUNT(*) + 1 AS rang FROM stats_saison s JOIN joueurs j ON j.id = s.joueur_id
+           WHERE s.saison_id = ? AND s.mains >= ? AND s.gains_nets > ? AND j.suspendu = 0 AND j.supprime_le IS NULL`,
+        )
+        .bind(s.id, CLASSEMENT_MIN_PARTIES, gains)
+        .first<{ rang: number }>()
+    )?.rang ?? null;
+  }
+  const miens = champions.results.filter((c) => c.joueur_id === joueurId);
+  const suivante = await db.prepare("SELECT nom FROM saisons WHERE debut <= ?1 AND fin > ?1 ORDER BY id DESC LIMIT 1").bind(now).first<{ nom: string }>();
+  return {
+    saisonId: s.id,
+    saison: s.nom,
+    suivante: suivante?.nom ?? null,
+    champions: champions.results.map(({ titre, pseudo, jetons }) => ({ titre, pseudo, jetons })),
+    moi: { gains, parties, rang, classes, titres: miens.map((c) => c.titre), jetons: miens.reduce((t, c) => t + c.jetons, 0) },
+  };
+}

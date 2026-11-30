@@ -23,10 +23,13 @@ import { annulerRencontre, reglerRencontre } from "./paris";
 //  - les paris s'ouvrent seuls la veille à 20 h, sauf si l'admin les retire ou les ouvre plus tôt ;
 //  - le jour du match, les cotes sont recalculées (les paris déjà pris gardent la leur) ;
 //  - après le match, le résultat est lu et les paris réglés (ou remboursés si le match est reporté).
-// Quota : au plus 90 requêtes par jour (offre gratuite : 100).
+// Quota : au plus 90 requêtes par jour (offre gratuite : 100) et 8 par minute (offre gratuite : 10) ;
+// au-delà, on attend que la minute se libère plutôt que d'échouer.
 
 const URL_API = "https://v3.football.api-sports.io";
 const QUOTA_JOUR = 90;
+const PAR_MINUTE = 8;
+const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class ErreurApiFoot extends Error {}
 
@@ -49,24 +52,61 @@ async function compterRequete(db: D1Database): Promise<boolean> {
   return true;
 }
 
+/**
+ * Fenêtre glissante d'une minute, gardée en base (partagée entre la tâche planifiée et l'admin) :
+ * attend qu'une place se libère, au plus `attenteMax` ms.
+ */
+async function attendreCreneau(db: D1Database, attenteMax: number): Promise<void> {
+  const limite = Date.now() + attenteMax;
+  for (;;) {
+    const now = Date.now();
+    const recentes = (JSON.parse((await lireConfig(db, "api_football_minute")) ?? "[]") as number[]).filter((t) => t > now - 60_000);
+    if (recentes.length < PAR_MINUTE) {
+      await ecrireConfig(db, "api_football_minute", JSON.stringify([...recentes, now]));
+      return;
+    }
+    const attente = Math.min(...recentes) + 60_000 - now + 300;
+    if (now + attente > limite) throw new ErreurApiFoot(`Trop de requêtes en une minute : réessayez dans ${Math.ceil(attente / 1000)} s.`);
+    await dormir(attente);
+  }
+}
+
+/** Après un refus « trop de requêtes » de l'API : la minute en cours est considérée comme pleine. */
+async function minutePleine(db: D1Database): Promise<void> {
+  await ecrireConfig(db, "api_football_minute", JSON.stringify(Array(PAR_MINUTE).fill(Date.now())));
+}
+
 export async function requetesDuJour(db: D1Database): Promise<number> {
   const c = JSON.parse((await lireConfig(db, "api_football_compteur")) ?? "{}") as { jour?: string; n?: number };
   return c.jour === jourParis() ? (c.n ?? 0) : 0;
 }
 
-/** Appel à l'API. Les erreurs (clé, quota, offre) arrivent avec un code 200 et un champ `errors`. */
-export async function appelApi<T = unknown>(env: Env, chemin: string, params: Record<string, string | number>): Promise<T> {
+/**
+ * Appel à l'API. Les erreurs (clé, quota, offre) arrivent avec un code 200 et un champ `errors`.
+ * `attenteMax` : temps qu'on accepte d'attendre si la limite par minute est atteinte (court pour
+ * un clic dans l'Admin, long pour la tâche planifiée). Un refus « trop de requêtes » est réessayé une fois.
+ */
+export async function appelApi<T = unknown>(env: Env, chemin: string, params: Record<string, string | number>, attenteMax = 20_000): Promise<T> {
   if (!env.API_FOOTBALL_KEY) throw new ErreurApiFoot("Clé API-Football absente (secret API_FOOTBALL_KEY).");
-  if (!(await compterRequete(env.DB))) throw new ErreurApiFoot(`Quota du jour atteint (${QUOTA_JOUR} requêtes).`);
   const url = new URL(chemin, env.API_FOOTBALL_URL || URL_API);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
-  const rep = await fetch(url, { headers: { "x-apisports-key": env.API_FOOTBALL_KEY } });
-  const json = (await rep.json().catch(() => null)) as { errors?: unknown; response?: unknown } | null;
-  if (!rep.ok || !json) throw new ErreurApiFoot(`API-Football a répondu ${rep.status}.`);
-  const e = json.errors;
-  const messages = Array.isArray(e) ? e.map(String) : e && typeof e === "object" ? Object.values(e).map(String) : [];
-  if (messages.length) throw new ErreurApiFoot(messages.join(" · "));
-  return json as T;
+  for (let essai = 0; ; essai++) {
+    await attendreCreneau(env.DB, attenteMax);
+    if (!(await compterRequete(env.DB))) throw new ErreurApiFoot(`Quota du jour atteint (${QUOTA_JOUR} requêtes).`);
+    const rep = await fetch(url, { headers: { "x-apisports-key": env.API_FOOTBALL_KEY } });
+    const json = (await rep.json().catch(() => null)) as { errors?: unknown; response?: unknown } | null;
+    const e = json?.errors;
+    const messages = Array.isArray(e) ? e.map(String) : e && typeof e === "object" ? Object.values(e).map(String) : [];
+    const tropVite = rep.status === 429 || messages.some((m) => /rate ?limit|too many|per minute/i.test(m));
+    if (tropVite) {
+      await minutePleine(env.DB);
+      if (essai === 0) continue;
+      throw new ErreurApiFoot("API-Football : trop de requêtes en une minute. Réessayez dans une minute.");
+    }
+    if (!rep.ok || !json) throw new ErreurApiFoot(`API-Football a répondu ${rep.status}.`);
+    if (messages.length) throw new ErreurApiFoot(messages.join(" · "));
+    return json as T;
+  }
 }
 
 // ───────── Formats de l'API (les champs utilisés seulement) ─────────
@@ -87,8 +127,8 @@ interface Cotes {
 }
 
 /** Cotes « vainqueur du match » de chaque bookmaker, puis probabilités du marché. */
-async function probabilitesDuMatch(env: Env, fixtureId: number): Promise<Probabilites | null> {
-  const r = await appelApi<{ response?: Cotes[] }>(env, "/odds", { fixture: fixtureId, bet: 1 });
+async function probabilitesDuMatch(env: Env, fixtureId: number, attenteMax?: number): Promise<Probabilites | null> {
+  const r = await appelApi<{ response?: Cotes[] }>(env, "/odds", { fixture: fixtureId, bet: 1 }, attenteMax);
   const lignes: CotesBookmaker[] = [];
   for (const b of r.response?.[0]?.bookmakers ?? []) {
     const pari = b.bets?.find((x) => x.id === 1 || /match winner/i.test(x.name));
@@ -110,11 +150,11 @@ export interface BilanSelection {
 }
 
 /** Choisit les 2 matchs d'un jour (AAAA-MM-JJ) et les propose. Remplace une proposition non entamée. */
-export async function selectionnerJour(env: Env, jour: string): Promise<BilanSelection> {
+export async function selectionnerJour(env: Env, jour: string, attenteMax = 20_000): Promise<BilanSelection> {
   const db = env.DB;
   const bilan: BilanSelection = { jour, le: Date.now(), matchsDuJour: 0, candidats: 0, retenus: [] };
   try {
-    const r = await appelApi<{ response?: Fixture[] }>(env, "/fixtures", { date: jour, timezone: "Europe/Paris" });
+    const r = await appelApi<{ response?: Fixture[] }>(env, "/fixtures", { date: jour, timezone: "Europe/Paris" }, attenteMax);
     const matchs = r.response ?? [];
     bilan.matchsDuJour = matchs.length;
     const candidats: Candidat[] = matchs
@@ -127,10 +167,17 @@ export async function selectionnerJour(env: Env, jour: string): Promise<BilanSel
     // Les cotes coûtent une requête par match : seulement pour les 5 plus prometteurs.
     const prometteurs = [...candidats].sort((a, b) => interetDeBase(b) - interetDeBase(a)).filter((c) => interetDeBase(c) >= 45).slice(0, 5);
     const notes: (Candidat & { interet: number; p: Probabilites })[] = [];
+    // Un match dont les cotes n'arrivent pas est simplement écarté ; on n'abandonne que si aucun n'a pu être noté.
+    let derniereErreur: Error | null = null;
     for (const c of prometteurs) {
-      const p = await probabilitesDuMatch(env, c.fixtureId);
-      if (p) notes.push({ ...c, p, interet: interetFinal(c, p) });
+      try {
+        const p = await probabilitesDuMatch(env, c.fixtureId, attenteMax);
+        if (p) notes.push({ ...c, p, interet: interetFinal(c, p) });
+      } catch (e) {
+        derniereErreur = e as Error;
+      }
     }
+    if (!notes.length && derniereErreur) throw derniereErreur;
     bilan.candidats = notes.length;
     const retenus = choisir(notes, 2);
 
@@ -173,8 +220,8 @@ export async function dernierBilan(db: D1Database): Promise<BilanSelection | nul
 }
 
 /** Recalcule les cotes d'une rencontre importée (les paris déjà pris gardent leur cote). */
-export async function rafraichirCotes(env: Env, id: number, fixtureId: number): Promise<boolean> {
-  const p = await probabilitesDuMatch(env, fixtureId);
+export async function rafraichirCotes(env: Env, id: number, fixtureId: number, attenteMax?: number): Promise<boolean> {
+  const p = await probabilitesDuMatch(env, fixtureId, attenteMax);
   if (!p) return false;
   const c = nosCotes(p);
   await env.DB.prepare("UPDATE rencontres SET cote1 = ?, coteN = ?, cote2 = ?, cotes_marche = ?, cotes_maj = ? WHERE id = ? AND statut IN ('brouillon', 'ouverte')")
@@ -200,7 +247,8 @@ export async function tacheParisFoot(env: Env): Promise<{ ouvertes: number; regl
 
     // 2) Sélection du lendemain, une fois par jour, à partir de 10 h.
     const demain = jourParis(now + 24 * 3600 * 1000);
-    if (heureParis(now) >= 10 && (await lireConfig(db, "paris_selection_jour")) !== demain) await selectionnerJour(env, demain);
+    const ATTENTE_TACHE = 70_000; // la tâche planifiée peut patienter
+    if (heureParis(now) >= 10 && (await lireConfig(db, "paris_selection_jour")) !== demain) await selectionnerJour(env, demain, ATTENTE_TACHE);
 
     // 3) Le jour du match, à partir de 8 h : cotes recalculées une fois.
     if (heureParis(now) >= 8) {
@@ -212,14 +260,15 @@ export async function tacheParisFoot(env: Env): Promise<{ ouvertes: number; regl
         )
         .bind(now, heureDeParis(jourParis(now), 0) + 24 * 3600 * 1000, huitHeures)
         .all<{ id: number; fixture_id: number }>();
-      for (const r of aJour.results) await rafraichirCotes(env, r.id, r.fixture_id);
+      for (const r of aJour.results) await rafraichirCotes(env, r.id, r.fixture_id, ATTENTE_TACHE).catch(() => false);
     }
 
     // 4) Résultats : à partir de 1 h 55 après le coup d'envoi.
     const aRegler = await db
-      .prepare("SELECT id, fixture_id, statut, selection, debut FROM rencontres WHERE source = 'api' AND statut IN ('brouillon', 'ouverte') AND debut < ? ORDER BY debut LIMIT 4")
+      .prepare("SELECT id, fixture_id, statut, selection, debut FROM rencontres WHERE source = 'api' AND statut IN ('brouillon', 'ouverte') AND debut < ? ORDER BY debut LIMIT 20")
       .bind(now - 115 * 60_000)
       .all<{ id: number; fixture_id: number; statut: string; selection: number; debut: number }>();
+    const aLire: typeof aRegler.results = [];
     for (const r of aRegler.results) {
       // Remplaçante jamais retenue, ou match jamais ouvert : rien à régler, on range.
       if (r.selection === 0 || r.statut === "brouillon") {
@@ -229,7 +278,14 @@ export async function tacheParisFoot(env: Env): Promise<{ ouvertes: number; regl
           continue;
         }
       }
-      const f = (await appelApi<{ response?: Fixture[] }>(env, "/fixtures", { id: r.fixture_id })).response?.[0];
+      aLire.push(r);
+    }
+    // Une seule requête pour tous les matchs à lire (paramètre `ids`, jusqu'à 20).
+    const lus = aLire.length
+      ? ((await appelApi<{ response?: Fixture[] }>(env, "/fixtures", { ids: aLire.map((r) => r.fixture_id).join("-") }, ATTENTE_TACHE)).response ?? [])
+      : [];
+    for (const r of aLire) {
+      const f = lus.find((x) => x.fixture.id === r.fixture_id);
       if (!f) continue;
       const issue = issueDuMatch(f.fixture.status.short, f.score?.fulltime ?? null, f.goals);
       if (issue === "annuler" || (issue === null && now - r.debut > 3 * 86_400_000)) {
