@@ -144,7 +144,7 @@ Désactivés par défaut : ni lien, ni page (introuvable), ni onglet au classeme
 2. Cloudflare → Workers → estacasino → Settings → Variables and Secrets → **Add** → type *Secret*, nom `API_FOOTBALL_KEY`, valeur = la clé. Ne jamais la mettre dans le code ni la coller dans une discussion.
 3. Admin → Paris sportifs → « Tester la connexion ». L'offre gratuite peut limiter les saisons accessibles : « Chercher les matchs de demain » montre tout de suite si les matchs et les cotes arrivent.
 
-Ensuite, tout est automatique (tâche planifiée toutes les 15 minutes, au plus 90 requêtes par jour et 8 par minute : l'offre gratuite en accepte 10 ; au-delà, la tâche patiente et l'Admin affiche « réessayez dans … s ») :
+Ensuite, tout est automatique (tâche planifiée toutes les 15 minutes, au plus 90 requêtes par jour, 8 par minute et une toutes les 7 secondes : l'API refuse aussi les rafales ; une sélection refusée est retentée seule 30 minutes plus tard) :
 - vers 10 h, les 2 matchs les plus intéressants du lendemain sont choisis (Ligue des champions, Ligue 1, grands championnats, Coupe de France ; équipes populaires, affiches, soirée, match serré), entre 12 h et 23 h. Ils apparaissent dans l'Admin comme « proposés », avec des remplaçants : Valider et ouvrir, Remplacer par…, Retirer, Cotes (recalcul) ;
 - sans intervention, leurs paris s'ouvrent la veille à 20 h ; « Annuler » (suspendre) empêche cette ouverture ;
 - cotes Estacasino : moyenne des bookmakers sans leur marge, puis 95 % redistribués (cote = 0,95 / probabilité, arrondie vers le bas, entre 1,01 et 6). Elles sont recalculées une fois le matin du match ; un pari garde sa cote ;

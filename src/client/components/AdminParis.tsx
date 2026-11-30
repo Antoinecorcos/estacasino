@@ -91,8 +91,8 @@ export function AdminParis() {
   const tester = async () => {
     setOccupe(true);
     try {
-      const r = await api<{ plan: string; requetes: number; limite: number }>("/admin/paris/auto/tester", { corps: {} });
-      notifier(`API-Football connectée : offre ${r.plan}, ${r.requetes} / ${r.limite} requêtes aujourd'hui.`);
+      const r = await api<{ plan: string; requetes: number; limite: number; parMinute: number | null }>("/admin/paris/auto/tester", { corps: {} });
+      notifier(`API-Football connectée : offre ${r.plan}, ${r.requetes} / ${r.limite} requêtes aujourd'hui${r.parMinute ? `, ${r.parMinute} par minute` : ""}.`);
     } catch (e) {
       notifier((e as Error).message, true);
     } finally {
@@ -161,6 +161,7 @@ export function AdminParis() {
               </span>
             )}
             <div className="rangee" style={{ gap: 6 }}>
+              {occupe && <span className="muet" style={{ fontSize: 13 }}>Recherche en cours : les requêtes sont espacées de quelques secondes, comptez jusqu'à une minute…</span>}
               <button type="button" className="btn btn-petit" disabled={occupe} onClick={() => void tester()}>Tester la connexion</button>
               <button type="button" className="btn btn-petit" disabled={occupe} onClick={() => void selectionner("demain")}>Chercher les matchs de demain</button>
               <button type="button" className="btn btn-petit" disabled={occupe} onClick={() => void selectionner("aujourdhui")}>… d'aujourd'hui</button>

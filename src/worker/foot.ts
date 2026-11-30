@@ -23,12 +23,15 @@ import { annulerRencontre, reglerRencontre } from "./paris";
 //  - les paris s'ouvrent seuls la veille à 20 h, sauf si l'admin les retire ou les ouvre plus tôt ;
 //  - le jour du match, les cotes sont recalculées (les paris déjà pris gardent la leur) ;
 //  - après le match, le résultat est lu et les paris réglés (ou remboursés si le match est reporté).
-// Quota : au plus 90 requêtes par jour (offre gratuite : 100) et 8 par minute (offre gratuite : 10) ;
-// au-delà, on attend que la minute se libère plutôt que d'échouer.
+// Quota : au plus 90 requêtes par jour (offre gratuite : 100), 8 par minute (offre gratuite : 10)
+// et jamais deux requêtes à moins de 7 secondes d'intervalle (l'API refuse aussi les rafales).
+// Si l'API refuse quand même, on attend une minute ; une sélection ratée est retentée automatiquement.
 
 const URL_API = "https://v3.football.api-sports.io";
 const QUOTA_JOUR = 90;
 const PAR_MINUTE = 8;
+const ESPACEMENT = 7_000;
+const REESSAI_SELECTION = 30 * 60_000;
 const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class ErreurApiFoot extends Error {}
@@ -61,15 +64,20 @@ async function attendreCreneau(db: D1Database, attenteMax: number): Promise<void
   for (;;) {
     const now = Date.now();
     const recentes = (JSON.parse((await lireConfig(db, "api_football_minute")) ?? "[]") as number[]).filter((t) => t > now - 60_000);
-    if (recentes.length < PAR_MINUTE) {
+    const parFenetre = recentes.length < PAR_MINUTE ? 0 : Math.min(...recentes) + 60_000 - now + 300;
+    const parEspacement = recentes.length ? Math.max(...recentes) + ESPACEMENT - now : 0;
+    const attente = Math.max(parFenetre, parEspacement, 0);
+    if (attente === 0) {
       await ecrireConfig(db, "api_football_minute", JSON.stringify([...recentes, now]));
       return;
     }
-    const attente = Math.min(...recentes) + 60_000 - now + 300;
-    if (now + attente > limite) throw new ErreurApiFoot(`Trop de requêtes en une minute : réessayez dans ${Math.ceil(attente / 1000)} s.`);
+    if (now + attente > limite) throw new ErreurApiFoot(`API-Football limite le nombre de requêtes par minute (encore ${Math.ceil(attente / 1000)} s d'attente).`);
     await dormir(attente);
   }
 }
+
+/** Limites lues dans les en-têtes de la dernière réponse (affichées par « Tester la connexion »). */
+let dernieresLimites: { parMinute: number | null; restantMinute: number | null } = { parMinute: null, restantMinute: null };
 
 /** Après un refus « trop de requêtes » de l'API : la minute en cours est considérée comme pleine. */
 async function minutePleine(db: D1Database): Promise<void> {
@@ -97,11 +105,15 @@ export async function appelApi<T = unknown>(env: Env, chemin: string, params: Re
     const json = (await rep.json().catch(() => null)) as { errors?: unknown; response?: unknown } | null;
     const e = json?.errors;
     const messages = Array.isArray(e) ? e.map(String) : e && typeof e === "object" ? Object.values(e).map(String) : [];
+    const entete = (n: string) => (rep.headers.get(n) === null ? null : Number(rep.headers.get(n)));
+    dernieresLimites = { parMinute: entete("x-ratelimit-limit"), restantMinute: entete("x-ratelimit-remaining") };
+    if (dernieresLimites.restantMinute !== null && dernieresLimites.restantMinute <= 0) await minutePleine(env.DB);
     const tropVite = rep.status === 429 || messages.some((m) => /rate ?limit|too many|per minute/i.test(m));
     if (tropVite) {
+      console.warn("API-Football refuse (limite) :", rep.status, messages.join(" · "));
       await minutePleine(env.DB);
       if (essai === 0) continue;
-      throw new ErreurApiFoot("API-Football : trop de requêtes en une minute. Réessayez dans une minute.");
+      throw new ErreurApiFoot(`API-Football limite les requêtes (« ${messages.join(" · ") || `code ${rep.status}`} »). Nouvel essai automatique un peu plus tard.`);
     }
     if (!rep.ok || !json) throw new ErreurApiFoot(`API-Football a répondu ${rep.status}.`);
     if (messages.length) throw new ErreurApiFoot(messages.join(" · "));
@@ -165,7 +177,7 @@ export async function selectionnerJour(env: Env, jour: string, attenteMax = 20_0
       })
       .filter((c) => c.heureParis >= 12 && c.heureParis <= 23);
     // Les cotes coûtent une requête par match : seulement pour les 5 plus prometteurs.
-    const prometteurs = [...candidats].sort((a, b) => interetDeBase(b) - interetDeBase(a)).filter((c) => interetDeBase(c) >= 45).slice(0, 5);
+    const prometteurs = [...candidats].sort((a, b) => interetDeBase(b) - interetDeBase(a)).filter((c) => interetDeBase(c) >= 45).slice(0, 4);
     const notes: (Candidat & { interet: number; p: Probabilites })[] = [];
     // Un match dont les cotes n'arrivent pas est simplement écarté ; on n'abandonne que si aucun n'a pu être noté.
     let derniereErreur: Error | null = null;
@@ -209,7 +221,13 @@ export async function selectionnerJour(env: Env, jour: string, attenteMax = 20_0
   } catch (e) {
     bilan.erreur = (e as Error).message;
   }
-  await ecrireConfig(db, "paris_selection_jour", jour);
+  // Sélection réussie : faite pour ce jour. Ratée : la tâche planifiée la retente un peu plus tard.
+  if (bilan.erreur) {
+    const quand = Date.now() + REESSAI_SELECTION;
+    await ecrireConfig(db, "paris_selection_reessai", String(quand));
+    bilan.erreur += ` Nouvel essai automatique vers ${new Date(quand).toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" })}.`;
+  }
+  else await ecrireConfig(db, "paris_selection_jour", jour);
   await ecrireConfig(db, "paris_selection_bilan", JSON.stringify(bilan));
   return bilan;
 }
@@ -248,7 +266,8 @@ export async function tacheParisFoot(env: Env): Promise<{ ouvertes: number; regl
     // 2) Sélection du lendemain, une fois par jour, à partir de 10 h.
     const demain = jourParis(now + 24 * 3600 * 1000);
     const ATTENTE_TACHE = 70_000; // la tâche planifiée peut patienter
-    if (heureParis(now) >= 10 && (await lireConfig(db, "paris_selection_jour")) !== demain) await selectionnerJour(env, demain, ATTENTE_TACHE);
+    const reessai = Number((await lireConfig(db, "paris_selection_reessai")) ?? 0);
+    if (heureParis(now) >= 10 && now >= reessai && (await lireConfig(db, "paris_selection_jour")) !== demain) await selectionnerJour(env, demain, ATTENTE_TACHE);
 
     // 3) Le jour du match, à partir de 8 h : cotes recalculées une fois.
     if (heureParis(now) >= 8) {
@@ -304,7 +323,7 @@ export async function tacheParisFoot(env: Env): Promise<{ ouvertes: number; regl
 }
 
 /** Bouton « Tester la connexion » : état du compte API-Football. */
-export async function etatCompte(env: Env): Promise<{ plan: string; requetes: number; limite: number }> {
+export async function etatCompte(env: Env): Promise<{ plan: string; requetes: number; limite: number; parMinute: number | null }> {
   const r = await appelApi<{ response?: { subscription?: { plan?: string }; requests?: { current?: number; limit_day?: number } } }>(env, "/status", {});
-  return { plan: r.response?.subscription?.plan ?? "?", requetes: r.response?.requests?.current ?? 0, limite: r.response?.requests?.limit_day ?? 0 };
+  return { plan: r.response?.subscription?.plan ?? "?", requetes: r.response?.requests?.current ?? 0, limite: r.response?.requests?.limit_day ?? 0, parMinute: dernieresLimites.parMinute };
 }
