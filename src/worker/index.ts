@@ -38,6 +38,7 @@ import { creerSessionCheckout, type SessionCheckoutTerminee, verifierSignatureWe
 import { admin } from "./admin";
 import { notifications, tacheNotifications } from "./notifications";
 import { badgesSaisonPrecedente, bilanSaisonPour, palmaresRecent, tacheSaisons } from "./saisons";
+import { CLASSEMENT_MIN_PARIS } from "../shared/paris";
 import { paris, parisVisibles, visibiliteParis } from "./paris";
 import { tacheParisFoot } from "./foot";
 import { boosts, evenements, evenementsPour, tacheEvenements } from "./evenements";
@@ -528,15 +529,16 @@ app.get("/classement", async (c) => {
     : jeu === "machine" ? ["gains_machine", "tours_machine"]
     : jeu === "paris" ? ["gains_paris", "paris_joues"]
     : ["gains_nets", "mains"];
+  const minParties = jeu === "paris" ? CLASSEMENT_MIN_PARIS : CLASSEMENT_MIN_PARTIES;
   // Classement des paris sportifs : vide tant que l'option est désactivée.
-  if (jeu === "paris" && (await visibiliteParis(c.env.DB)) === "off") return c.json({ saison: { nom: saison.nom, debut: saison.debut, fin: saison.fin }, minParties: CLASSEMENT_MIN_PARTIES, lignes: [] });
+  if (jeu === "paris" && (await visibiliteParis(c.env.DB)) === "off") return c.json({ saison: { nom: saison.nom, debut: saison.debut, fin: saison.fin }, minParties, lignes: [] });
   const lignes = await c.env.DB.prepare(
     `SELECT j.id, j.pseudo, j.avatar, s.${colGains} AS gains, s.${colParties} AS parties
      FROM stats_saison s JOIN joueurs j ON j.id = s.joueur_id
      WHERE s.saison_id = ? AND s.${colParties} >= ? AND j.suspendu = 0 AND j.supprime_le IS NULL
      ORDER BY gains DESC, parties ASC LIMIT 100`,
   )
-    .bind(saison.id, CLASSEMENT_MIN_PARTIES)
+    .bind(saison.id, minParties)
     .all<{ id: string; pseudo: string; avatar: string; gains: number; parties: number }>();
   // Champions de la saison précédente : badge « champion » partout, badge du jeu dans son onglet.
   const palmares = await badgesSaisonPrecedente(c.env.DB, saison.id);
@@ -544,7 +546,7 @@ app.get("/classement", async (c) => {
   return c.json({
     saison: { nom: saison.nom, debut: saison.debut, fin: saison.fin },
     saisonBadges: palmares.saison,
-    minParties: CLASSEMENT_MIN_PARTIES,
+    minParties,
     lignes: lignes.results.map((l, i) => ({
       rang: i + 1,
       pseudo: l.pseudo,

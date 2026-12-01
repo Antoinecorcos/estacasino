@@ -47,8 +47,9 @@ export function Classement() {
               {donnees.saison.fin - Date.now() > 300 * 24 * 3600 * 1000
                 ? `Depuis le ${date(donnees.saison.debut)}`
                 : `Du ${date(donnees.saison.debut)} au ${date(donnees.saison.fin)}`}{" "}
-              · classé sur les gains nets de la saison (défis du jour compris), à partir de {donnees.minParties} parties jouées. Les
-              parties en room comptent aussi.
+              {jeu === "paris"
+                ? "· classé sur les gains nets des paris de la saison, dès le premier pari réglé."
+                : `· classé sur les gains nets de la saison (défis du jour compris), à partir de ${donnees.minParties} parties jouées. Les parties en room comptent aussi.`}
             </p>
           )}
         </div>

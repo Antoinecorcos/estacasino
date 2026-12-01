@@ -1,3 +1,4 @@
+import { CLASSEMENT_MIN_PARIS } from "../shared/paris";
 import { CLASSEMENT_MIN_PARTIES, formatJetons } from "../shared/regles";
 import { crediter, oublierSaison } from "./economie";
 import type { Env } from "./env";
@@ -41,7 +42,7 @@ export function validerRecompenses(r: unknown): RecompensesSaison | null {
   return ok(o.general) && ok(o.parJeu) ? { general: o.general!, parJeu: o.parJeu! } : null;
 }
 
-/** Premier d'un classement de la saison (au moins 5 parties, comptes actifs), ou null. */
+/** Premier d'un classement de la saison (au moins 5 parties, 1 pour les paris ; comptes actifs), ou null. */
 async function premier(db: D1Database, saisonId: number, titre: TitrePalmares): Promise<{ id: string; pseudo: string } | null> {
   const [gains, parties] = COLONNES[titre];
   return db
@@ -50,7 +51,7 @@ async function premier(db: D1Database, saisonId: number, titre: TitrePalmares): 
        WHERE s.saison_id = ? AND s.${parties} >= ? AND j.suspendu = 0 AND j.supprime_le IS NULL
        ORDER BY s.${gains} DESC, s.${parties} ASC LIMIT 1`,
     )
-    .bind(saisonId, CLASSEMENT_MIN_PARTIES)
+    .bind(saisonId, titre === "paris" ? CLASSEMENT_MIN_PARIS : CLASSEMENT_MIN_PARTIES)
     .first<{ id: string; pseudo: string }>();
 }
 

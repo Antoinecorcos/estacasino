@@ -17,6 +17,8 @@ export const COTE_PARIABLE_MIN = 1.1;
 export const MISE_MAX_RENCONTRE = 5_000;
 /** Part des mises redistribuée par nos cotes (le marché en redistribue environ 92-94 %). */
 export const REDISTRIBUTION = 0.95;
+/** Classement des paris sportifs (onglet et titre de champion) : dès le premier pari réglé. */
+export const CLASSEMENT_MIN_PARIS = 1;
 
 export const pariable = (cote: number | null) => cote !== null && cote >= COTE_PARIABLE_MIN;
 
