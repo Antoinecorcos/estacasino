@@ -15,7 +15,7 @@ import { DefisDuJour } from "../components/Defis";
 import { InvitationRappels } from "../components/Rappels";
 import { EvenementsLobby } from "../components/Evenements";
 import { PalmaresLobby } from "../components/Palmares";
-import { MiniMachine, MiniRoue } from "../components/Vignettes";
+import { MiniMachine, MiniParis, MiniRoue } from "../components/Vignettes";
 import { BadgeLigue } from "../components/Ligue";
 import { Carte, Page } from "../components/Elements";
 import { Lien, naviguer } from "../router";
@@ -187,6 +187,18 @@ export function Lobby() {
                   </div>
                 </div>
               </article>
+              {moi.paris && (
+                <article className="carte-ui carte-jeu carte-paris">
+                  <div className="visuel"><MiniParis /></div>
+                  <div className="corps">
+                    <h3 style={{ fontSize: 26 }}>Paris sportifs</h3>
+                    <p className="muet" style={{ fontSize: 14, flex: 1 }}>Les plus belles affiches de foot, deux matchs par jour. Misez vos jetons sur le vainqueur ou le nul, la cote est figée au moment du pari.</p>
+                    <div className="boutons-jeu">
+                      <button type="button" className="btn btn-principal" onClick={() => naviguer("/paris")}>Parier</button>
+                    </div>
+                  </div>
+                </article>
+              )}
             </div>
           </section>
 

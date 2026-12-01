@@ -1001,3 +1001,17 @@ input[type="range"] { accent-color: var(--accent); }
 .journal-api { font-size: 12px; }
 .journal-api summary { cursor: pointer; color: var(--muet); font-size: 13px; margin-bottom: 4px; }
 .journal-api div { padding: 2px 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+/* Vignette des paris sportifs (lobby) */
+.carte-paris .visuel { background: #0f3d31; }
+.mini-paris { position: absolute; inset: 0; }
+.mini-terrain { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mini-ballon { position: absolute; left: 22%; top: 50%; transform: translate(-50%, -50%); filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.45)); animation: mini-ballon 3.2s ease-in-out infinite; }
+.mini-ticket { position: absolute; right: 8%; top: 50%; transform: translateY(-50%) rotate(3deg); display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 10px;
+  background: rgba(11, 13, 14, 0.88); border: 1px solid rgba(201, 164, 92, 0.6); box-shadow: 0 10px 20px rgba(0, 0, 0, 0.45); }
+.mini-ticket span { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 76px; padding: 3px 8px; border-radius: 6px; background: rgba(255, 255, 255, 0.05); }
+.mini-ticket span:first-child { background: rgba(201, 164, 92, 0.22); }
+.mini-ticket small { color: var(--muet); font-size: 11px; font-weight: 700; }
+.mini-ticket b { color: var(--accent-clair); font-size: 14px; font-variant-numeric: tabular-nums; }
+@keyframes mini-ballon { 0%, 100% { transform: translate(-50%, -50%) rotate(0deg); } 50% { transform: translate(-50%, -62%) rotate(160deg); } }
+@media (prefers-reduced-motion: reduce) { .mini-ballon { animation: none; } }
