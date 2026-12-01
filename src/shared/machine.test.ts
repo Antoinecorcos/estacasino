@@ -42,7 +42,7 @@ describe("machine à sous", () => {
     }
   });
 
-  it("redistribue entre 90 et 100 % sur un grand nombre de tours", () => {
+  it("redistribue entre 86 et 95 % sur un grand nombre de tours (environ 90 %)", () => {
     const h = graine(42);
     let mise = 0;
     let gains = 0;
@@ -53,7 +53,7 @@ describe("machine à sous", () => {
       expect(r.total).toBeLessThanOrEqual(10 * 5000);
     }
     const rtp = gains / mise;
-    expect(rtp).toBeGreaterThan(0.9);
-    expect(rtp).toBeLessThan(1.0);
+    expect(rtp).toBeGreaterThan(0.86);
+    expect(rtp).toBeLessThan(0.95);
   }, 30_000);
 });

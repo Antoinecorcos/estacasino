@@ -343,7 +343,7 @@ function TableDesGains({ mise, fermer }: { mise: number; fermer: () => void }) {
           </p>
         </div>
         <p className="muet" style={{ fontSize: 13 }}>
-          Taux de redistribution théorique : environ 97 %. Gain maximum : 5 000 fois la mise par lancer. Tous les tirages sont faits sur
+          Taux de redistribution théorique : environ 90 %. Gain maximum : 5 000 fois la mise par lancer. Tous les tirages sont faits sur
           nos serveurs. Jetons fictifs, sans aucune valeur monétaire. Raccourci : barre d'espace pour lancer ou accélérer.
         </p>
       </div>
