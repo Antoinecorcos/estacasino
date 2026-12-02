@@ -1015,3 +1015,22 @@ input[type="range"] { accent-color: var(--accent); }
 .mini-ticket b { color: var(--accent-clair); font-size: 14px; font-variant-numeric: tabular-nums; }
 @keyframes mini-ballon { 0%, 100% { transform: translate(-50%, -50%) rotate(0deg); } 50% { transform: translate(-50%, -62%) rotate(160deg); } }
 @media (prefers-reduced-motion: reduce) { .mini-ballon { animation: none; } }
+
+/* Paris sportifs : qui a parié quoi */
+.parieurs { display: flex; flex-direction: column; gap: 6px; }
+.parieurs-barre { display: flex; height: 5px; border-radius: 999px; overflow: hidden; gap: 2px; background: var(--ligne); }
+.parieurs-barre i, .parieurs-legende i { display: block; }
+.parieurs .choix-1 { background: var(--accent); }
+.parieurs .choix-N { background: var(--muet); }
+.parieurs .choix-2 { background: var(--succes); }
+.parieurs-legende { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muet); font-variant-numeric: tabular-nums; }
+.parieurs-legende span { display: inline-flex; align-items: center; gap: 5px; }
+.parieurs-legende span i { width: 8px; height: 8px; border-radius: 50%; }
+.parieurs-legende button { margin-left: auto; background: none; border: 0; padding: 2px 0; font: inherit; font-size: 12px; color: var(--ivoire-2); cursor: pointer; }
+.parieurs-liste { display: flex; flex-wrap: wrap; gap: 6px; }
+.parieur { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--ligne); color: var(--ivoire-2); }
+.parieur b { color: var(--ivoire); font-weight: 700; }
+.parieur.moi { border-color: var(--accent); }
+.parieur.gagne { border-color: rgba(127, 200, 160, 0.6); }
+.parieur.gagne em { color: var(--succes); font-style: normal; font-weight: 700; }
+.parieur.perdu { opacity: 0.6; }

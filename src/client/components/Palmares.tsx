@@ -3,7 +3,7 @@ import { BadgeChampion } from "../pages/Classement";
 import { Lien } from "../router";
 import { useSession } from "../session";
 
-// Carte « Palmarès » du lobby : pendant les 7 jours qui suivent la fin d'une saison récompensée.
+// Carte « Palmarès » du lobby : jusqu'au surlendemain 20 h après la fin d'une saison récompensée.
 const NOMS: Record<string, string> = { general: "Classement général", blackjack: "Blackjack", roulette: "Roulette", poker: "Poker", machine: "Machine à sous", paris: "Paris sportifs" };
 
 export function PalmaresLobby() {

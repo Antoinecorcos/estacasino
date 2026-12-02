@@ -34,7 +34,7 @@ export interface Moi {
   forfait: boolean;
   /** Événements publiés et visibles par ce joueur (vide la plupart du temps). */
   evenements?: { id: number; type: string; titre: string; debut: number; fin: number; test: boolean }[];
-  /** Palmarès de la saison qui vient de se terminer (pendant 7 jours). */
+  /** Palmarès de la saison qui vient de se terminer (jusqu'au surlendemain 20 h). */
   palmares?: { saison: string; champions: { titre: string; pseudo: string; jetons: number }[] } | null;
   /** Bilan de la saison terminée, tant que le joueur ne l'a pas vu (animation de première connexion). */
   bilanSaison?: {

@@ -1,6 +1,7 @@
 import { CLASSEMENT_MIN_PARIS } from "../shared/paris";
 import { CLASSEMENT_MIN_PARTIES, formatJetons } from "../shared/regles";
-import { crediter, oublierSaison } from "./economie";
+import { heureDeParis } from "../shared/foot";
+import { crediter, jourParis, oublierSaison } from "./economie";
 import type { Env } from "./env";
 import { notifierJoueur } from "./notifications";
 
@@ -135,16 +136,20 @@ export interface PalmaresRecent {
   champions: { titre: TitrePalmares; pseudo: string; jetons: number }[];
 }
 
-/** Palmarès de la dernière saison récompensée, pendant les 7 jours qui suivent (gardé 60 s en mémoire). */
+/**
+ * Palmarès de la dernière saison récompensée, affiché sur l'écran d'accueil jusqu'au surlendemain
+ * à 20 h (heure de Paris) : fin de Saison 1 le 30/11 à minuit → retiré le 3 décembre à 20 h.
+ * Gardé 60 s en mémoire.
+ */
 export async function palmaresRecent(db: D1Database): Promise<PalmaresRecent | null> {
   const now = Date.now();
   if (palmaresEnCache && palmaresEnCache.expire > now) return palmaresEnCache.valeur;
   const s = await db
-    .prepare("SELECT id, nom FROM saisons WHERE recompenses_le IS NOT NULL AND recompenses_le > ? ORDER BY id DESC LIMIT 1")
+    .prepare("SELECT id, nom, recompenses_le FROM saisons WHERE recompenses_le IS NOT NULL AND recompenses_le > ? ORDER BY id DESC LIMIT 1")
     .bind(now - 7 * 24 * 3600 * 1000)
-    .first<{ id: number; nom: string }>();
+    .first<{ id: number; nom: string; recompenses_le: number }>();
   let valeur: PalmaresRecent | null = null;
-  if (s) {
+  if (s && now < heureDeParis(jourParis(s.recompenses_le + 2 * 86_400_000), 20)) {
     const r = await db
       .prepare(
         `SELECT p.titre, j.pseudo, p.jetons FROM palmares p JOIN joueurs j ON j.id = p.joueur_id WHERE p.saison_id = ?

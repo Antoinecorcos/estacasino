@@ -7,7 +7,9 @@ import { useSession } from "../session";
 
 // Paris sportifs (option « fantôme », visible seulement quand elle est activée).
 
+type Parieur = { pseudo: string; choix: Choix; mise: number; gain: number; statut: Pari["statut"] };
 interface Donnees {
+  parieurs?: Record<number, Parieur[]>;
   rencontres: Rencontre[];
   mesParis: Pari[];
   miseMax: number;
@@ -27,8 +29,46 @@ function jour(ms: number): string {
 }
 const STATUTS: Record<Pari["statut"], string> = { en_cours: "En cours", gagne: "Gagné", perdu: "Perdu", rembourse: "Remboursé" };
 
+/** Qui a parié quoi : répartition des jetons (barre fine) et liste des parieurs à déplier. */
+function Parieurs({ r, liste, moi }: { r: Rencontre; liste: Parieur[]; moi?: string }) {
+  const [ouvert, setOuvert] = useState(false);
+  if (!liste.length) return null;
+  const choix: Choix[] = r.coteN ? ["1", "N", "2"] : ["1", "2"];
+  const parChoix = (c: Choix) => liste.filter((p) => p.choix === c).reduce((t, p) => t + p.mise, 0);
+  const total = liste.reduce((t, p) => t + p.mise, 0);
+  const joueurs = new Set(liste.map((p) => p.pseudo)).size;
+  const court = (c: Choix) => (c === "N" ? "Nul" : c === "1" ? r.equipe1 : r.equipe2);
+  const VISIBLES = 12;
+  return (
+    <div className="parieurs">
+      <div className="parieurs-barre" role="img" aria-label={choix.map((c) => `${court(c)} : ${Math.round((100 * parChoix(c)) / total)} % des mises`).join(", ")}>
+        {choix.map((c) => parChoix(c) > 0 && <i key={c} className={`choix-${c}`} style={{ flexGrow: parChoix(c) }} />)}
+      </div>
+      <div className="parieurs-legende">
+        {choix.map((c) => (
+          <span key={c}><i className={`choix-${c}`} />{Math.round((100 * parChoix(c)) / total)} %</span>
+        ))}
+        <button type="button" className="lien-discret" aria-expanded={ouvert} onClick={() => setOuvert(!ouvert)}>
+          {joueurs} parieur{joueurs > 1 ? "s" : ""} · {formatJetons(total)} jetons {ouvert ? "▴" : "▾"}
+        </button>
+      </div>
+      {ouvert && (
+        <div className="parieurs-liste">
+          {liste.slice(0, VISIBLES).map((p, i) => (
+            <span key={i} className={`parieur${p.pseudo === moi ? " moi" : ""}${p.statut === "gagne" ? " gagne" : p.statut === "perdu" ? " perdu" : ""}`}>
+              <b>{p.pseudo}</b> {formatJetons(p.mise)} sur {court(p.choix)}
+              {p.statut === "gagne" && <em> +{formatJetons(p.gain)}</em>}
+            </span>
+          ))}
+          {liste.length > VISIBLES && <span className="muet" style={{ fontSize: 12 }}>et {liste.length - VISIBLES} autre{liste.length - VISIBLES > 1 ? "s" : ""}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function PageParis() {
-  const { notifier, majSolde } = useSession();
+  const { notifier, majSolde, moi } = useSession();
   const [donnees, setDonnees] = useState<Donnees | null>(null);
   const [onglet, setOnglet] = useState<"avenir" | "mes">("avenir");
   const [historique, setHistorique] = useState<LigneHistorique[] | null>(null);
@@ -123,6 +163,7 @@ export function PageParis() {
                             );
                           })}
                         </div>
+                        <Parieurs r={r} liste={donnees!.parieurs?.[r.id] ?? []} moi={moi?.pseudo} />
                         {miens.map((p) => (
                           <div key={p.id} className="mon-pari">
                             Vous : {formatJetons(p.mise)} sur {libelleChoix(r, p.choix)} à {cote(p.cote)}

@@ -88,7 +88,23 @@ paris.get("/rencontres", async (c) => {
   const stats = saison
     ? await db.prepare("SELECT gains_nets, mains FROM stats_saison WHERE joueur_id = ? AND saison_id = ?").bind(moi.id, saison.id).first<{ gains_nets: number; mains: number }>()
     : null;
+  // Qui a parié quoi : par rencontre, mises regroupées par joueur et par choix (les plus grosses d'abord).
+  const ids = (rencontres.results as { id: number }[]).map((r) => r.id);
+  const parieurs: Record<number, { pseudo: string; choix: Choix; mise: number; gain: number; statut: Pari["statut"] }[]> = {};
+  if (ids.length) {
+    const lignes = await db
+      .prepare(
+        `SELECT p.rencontre_id, j.pseudo, p.choix, SUM(p.mise) AS mise, SUM(p.gain) AS gain, MIN(p.statut) AS statut
+         FROM paris p JOIN joueurs j ON j.id = p.joueur_id
+         WHERE p.rencontre_id IN (${ids.map(() => "?").join(",")}) AND j.supprime_le IS NULL
+         GROUP BY p.rencontre_id, p.joueur_id, p.choix ORDER BY mise DESC`,
+      )
+      .bind(...ids)
+      .all<{ rencontre_id: number; pseudo: string; choix: Choix; mise: number; gain: number; statut: Pari["statut"] }>();
+    for (const { rencontre_id, ...l } of lignes.results) (parieurs[rencontre_id] ??= []).push(l);
+  }
   return c.json({
+    parieurs,
     rencontres: (rencontres.results as Record<string, unknown>[]).map(lireRencontre),
     mesParis: mesParis.results as unknown as Pari[],
     miseMax: Math.min(MISE_MAX_RENCONTRE, ligueDe(stats?.gains_nets ?? 0, stats?.mains ?? 0, null).miseMaxRoom),

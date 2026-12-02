@@ -339,7 +339,7 @@ app.get("/moi", async (c) => {
     forfait,
     // Événements visibles (vide tant que rien n'est publié : l'interface reste alors inchangée).
     evenements: evts.map((e) => ({ id: e.id, type: e.type, titre: e.titre, debut: e.debut, fin: e.fin, test: e.visibilite === "admins" })),
-    // Palmarès de la saison qui vient de se terminer (7 jours), pour la carte du lobby.
+    // Palmarès de la saison qui vient de se terminer (jusqu'au surlendemain 20 h), pour la carte du lobby.
     palmares: await palmaresRecent(c.env.DB),
     // Bilan de la saison terminée, pas encore vu par ce joueur (animation à sa première connexion).
     ...(bilanSaison ? { bilanSaison } : {}),
