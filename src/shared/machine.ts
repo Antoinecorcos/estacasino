@@ -10,8 +10,9 @@
 // Volatilité réglée en novembre 2026 : environ 68 % de la mise revient par le jeu de base et 30 % par
 // les fonctions (total ≈ 97 %). Avant, 40 % passaient par les fonctions rares, et les joueurs qui ne
 // les touchaient pas perdaient vite (perte médiane de 1 465 jetons sur 40 lancers à 100, 930 désormais).
-// Décembre 2026 : redistribution ramenée à ≈ 90 % (table des gains −6 %, pièces de petite valeur un peu
-// plus fréquentes). Fréquences inchangées : gain sur 35 % des tours, tours gratuits 1 sur 128, Pluie d'or 1 sur 286.
+// Décembre 2026 : ≈ 95 % (pièces de petite valeur un peu plus fréquentes dans la Pluie d'or), et au
+// classement général un lancer compte au plus PLAFOND_CLASSEMENT_GENERAL fois la mise : la machine
+// reste généreuse sans que ses gros coups dominent le classement général.
 //  - 6 pièces ou plus : « Pluie d'or ». Les pièces restent en place, 3 relances, chaque nouvelle
 //    pièce remet le compteur à 3. Valeurs en multiples de la mise, ou jackpots MINI, MINEUR, MAJEUR.
 //    Les 15 cases remplies : jackpot GRAND.
@@ -37,14 +38,14 @@ export const SYMBOLES_PAYANTS: SymbolePayant[] = ["diamant", "cocktail", "chapea
 
 /** Gains par voie, en centièmes de la mise, pour 3, 4 et 5 symboles. */
 export const GAINS: Record<SymbolePayant, [number, number, number]> = {
-  trefle: [33, 75, 169],
-  carreau: [33, 75, 169],
-  coeur: [42, 94, 216],
-  pique: [42, 94, 216],
-  perles: [61, 141, 357],
-  chapeau: [75, 188, 517],
-  cocktail: [94, 282, 846],
-  diamant: [141, 470, 1410],
+  trefle: [35, 80, 180],
+  carreau: [35, 80, 180],
+  coeur: [45, 100, 230],
+  pique: [45, 100, 230],
+  perles: [65, 150, 380],
+  chapeau: [80, 200, 550],
+  cocktail: [100, 300, 900],
+  diamant: [150, 500, 1500],
 };
 
 /** BONUS n'importe où : gain (× mise) et tours gratuits. */
@@ -57,6 +58,13 @@ export const JACKPOTS: Record<Jackpot, number> = { mini: 20, mineur: 50, majeur:
 export const NOMS_JACKPOTS: Record<Jackpot, string> = { mini: "Mini", mineur: "Mineur", majeur: "Majeur", grand: "Grand" };
 export const PIECES_DECLENCHEMENT = 6;
 export const RELANCES_PIECES = 3;
+
+/**
+ * Classement général : le gain net d'un lancer y compte au plus 50 fois la mise. Le solde et le
+ * classement de la machine reçoivent tout. (Simulé : sur une saison type, le premier du classement
+ * passe d'environ 390 à 185 mises, entre le blackjack et la roulette sur un numéro plein.)
+ */
+export const PLAFOND_CLASSEMENT_GENERAL = 50;
 
 /** Gain maximum d'un tour, toutes fonctions comprises (× mise). */
 export const GAIN_MAX = 5000;

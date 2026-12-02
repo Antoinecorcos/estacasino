@@ -1,3 +1,4 @@
+import { PLAFOND_CLASSEMENT_GENERAL } from "../shared/machine";
 import { FORFAIT_MONTANT, FORFAIT_SEUIL, type Jeu } from "../shared/regles";
 import { progresserEvenements } from "./evenements";
 
@@ -135,6 +136,8 @@ export async function enregistrerResultat(
   rendu: number,
 ): Promise<{ gains: number; parties: number } | null> {
   const net = rendu - mise;
+  // Machine à sous : au classement général, un lancer compte au plus PLAFOND_CLASSEMENT_GENERAL × mise.
+  const netGeneral = jeu === "machine" ? Math.min(net, PLAFOND_CLASSEMENT_GENERAL * mise) : net;
   await progresserEvenements(db, joueurId, jeu, mise, net);
   const saison = await saisonCourante(db);
   if (!saison) return null;
@@ -143,7 +146,7 @@ export async function enregistrerResultat(
   return db
     .prepare(
       `INSERT INTO stats_saison (joueur_id, saison_id, gains_nets, mains, ${parties}, ${gains})
-       VALUES (?1, ?2, ?3, 1, 1, ?3)
+       VALUES (?1, ?2, ?3, 1, 1, ?4)
        ON CONFLICT (joueur_id, saison_id) DO UPDATE SET
          gains_nets = gains_nets + excluded.gains_nets,
          mains = mains + 1,
@@ -151,7 +154,7 @@ export async function enregistrerResultat(
          ${gains} = ${gains} + excluded.${gains}
        RETURNING gains_nets, mains`,
     )
-    .bind(joueurId, saison.id, net)
+    .bind(joueurId, saison.id, netGeneral, net)
     .first<{ gains_nets: number; mains: number }>()
     .then((l) => (l ? { gains: l.gains_nets, parties: l.mains } : null));
 }

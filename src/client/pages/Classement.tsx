@@ -49,7 +49,7 @@ export function Classement() {
                 : `Du ${date(donnees.saison.debut)} au ${date(donnees.saison.fin)}`}{" "}
               {jeu === "paris"
                 ? "· classé sur les gains nets des paris de la saison, dès le premier pari réglé."
-                : `· classé sur les gains nets de la saison (défis du jour compris), à partir de ${donnees.minParties} parties jouées. Les parties en room comptent aussi.`}
+                : `· classé sur les gains nets de la saison (défis du jour compris), à partir de ${donnees.minParties} parties jouées. Les parties en room comptent aussi.${jeu === "global" ? " Un lancer de machine à sous y compte au plus 50 fois la mise." : ""}`}
             </p>
           )}
         </div>

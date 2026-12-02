@@ -3,6 +3,7 @@ import { trouverLigue } from "../../shared/ligues";
 import {
   GAINS,
   GAINS_BONUS,
+  PLAFOND_CLASSEMENT_GENERAL,
   type Jackpot,
   JACKPOTS,
   MISES_MACHINE,
@@ -343,7 +344,7 @@ function TableDesGains({ mise, fermer }: { mise: number; fermer: () => void }) {
           </p>
         </div>
         <p className="muet" style={{ fontSize: 13 }}>
-          Taux de redistribution théorique : environ 90 %. Gain maximum : 5 000 fois la mise par lancer. Tous les tirages sont faits sur
+          Taux de redistribution théorique : environ 95 %. Gain maximum : 5 000 fois la mise par lancer, tout est crédité sur votre solde ; au classement général, un lancer compte au plus {PLAFOND_CLASSEMENT_GENERAL} fois la mise. Tous les tirages sont faits sur
           nos serveurs. Jetons fictifs, sans aucune valeur monétaire. Raccourci : barre d'espace pour lancer ou accélérer.
         </p>
       </div>
