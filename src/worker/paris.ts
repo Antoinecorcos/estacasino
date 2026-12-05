@@ -75,9 +75,10 @@ paris.get("/rencontres", async (c) => {
   const moi = c.get("joueur");
   const now = Date.now();
   const [rencontres, mesParis] = await db.batch([
+    // Matchs ouverts (jusqu'à 6 h après le coup d'envoi), et matchs terminés pendant 24 h après leur règlement.
     db.prepare(
       `SELECT * FROM rencontres WHERE (statut = 'ouverte' AND debut > ?1 - 6 * 3600000)
-         OR (statut IN ('reglee', 'annulee') AND regle_le > ?1 - 3 * 86400000)
+         OR (statut IN ('reglee', 'annulee') AND regle_le > ?1 - 86400000)
        ORDER BY debut LIMIT 100`,
     ).bind(now),
     db.prepare(
