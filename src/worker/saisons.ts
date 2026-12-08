@@ -49,7 +49,7 @@ async function premier(db: D1Database, saisonId: number, titre: TitrePalmares): 
   return db
     .prepare(
       `SELECT j.id, j.pseudo FROM stats_saison s JOIN joueurs j ON j.id = s.joueur_id
-       WHERE s.saison_id = ? AND s.${parties} >= ? AND j.suspendu = 0 AND j.supprime_le IS NULL
+       WHERE s.saison_id = ? AND s.${parties} >= ? AND j.suspendu = 0 AND j.supprime_le IS NULL AND j.cache_classement = 0
        ORDER BY s.${gains} DESC, s.${parties} ASC LIMIT 1`,
     )
     .bind(saisonId, titre === "paris" ? CLASSEMENT_MIN_PARIS : CLASSEMENT_MIN_PARTIES)
@@ -205,7 +205,7 @@ export async function bilanSaisonPour(db: D1Database, joueurId: string, creeLe: 
     await db
       .prepare(
         `SELECT COUNT(*) AS n FROM stats_saison s JOIN joueurs j ON j.id = s.joueur_id
-         WHERE s.saison_id = ? AND s.mains >= ? AND j.suspendu = 0 AND j.supprime_le IS NULL`,
+         WHERE s.saison_id = ? AND s.mains >= ? AND j.suspendu = 0 AND j.supprime_le IS NULL AND j.cache_classement = 0`,
       )
       .bind(s.id, CLASSEMENT_MIN_PARTIES)
       .first<{ n: number }>()
@@ -216,7 +216,7 @@ export async function bilanSaisonPour(db: D1Database, joueurId: string, creeLe: 
       await db
         .prepare(
           `SELECT COUNT(*) + 1 AS rang FROM stats_saison s JOIN joueurs j ON j.id = s.joueur_id
-           WHERE s.saison_id = ? AND s.mains >= ? AND s.gains_nets > ? AND j.suspendu = 0 AND j.supprime_le IS NULL`,
+           WHERE s.saison_id = ? AND s.mains >= ? AND s.gains_nets > ? AND j.suspendu = 0 AND j.supprime_le IS NULL AND j.cache_classement = 0`,
         )
         .bind(s.id, CLASSEMENT_MIN_PARTIES, gains)
         .first<{ rang: number }>()

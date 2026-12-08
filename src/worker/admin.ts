@@ -57,7 +57,7 @@ admin.get("/resume", async (c) => {
 admin.get("/joueurs", async (c) => {
   const q = (c.req.query("q") ?? "").trim().replace(/[%_\\]/g, (x) => `\\${x}`);
   const r = await c.env.DB.prepare(
-    `SELECT id, pseudo, solde, role, suspendu, cree_le, supprime_le FROM joueurs
+    `SELECT id, pseudo, solde, role, suspendu, cache_classement, cree_le, supprime_le FROM joueurs
      WHERE pseudo LIKE ? ESCAPE '\\' ORDER BY cree_le DESC LIMIT 50`,
   )
     .bind(`%${q}%`)
@@ -69,7 +69,7 @@ admin.get("/joueurs/:id", async (c) => {
   const id = c.req.param("id");
   const db = c.env.DB;
   const j = await db
-    .prepare("SELECT id, pseudo, solde, avatar, theme, role, suspendu, suspendu_motif, date_naissance, cree_le, supprime_le, bonus_serie FROM joueurs WHERE id = ?")
+    .prepare("SELECT id, pseudo, solde, avatar, theme, role, suspendu, suspendu_motif, cache_classement, date_naissance, cree_le, supprime_le, bonus_serie FROM joueurs WHERE id = ?")
     .bind(id)
     .first<Record<string, unknown> & { avatar: string }>();
   if (!j) return c.json({ erreur: "Joueur introuvable." }, 404);
@@ -138,6 +138,20 @@ admin.post("/joueurs/:id/suspendre", async (c) => {
   if (r.meta.changes !== 1) return c.json({ erreur: "Joueur introuvable, ou administrateur (non suspendable ici)." }, 404);
   if (b.suspendu) await c.env.DB.prepare("DELETE FROM sessions WHERE joueur_id = ?").bind(id).run();
   await journaliser(c, b.suspendu ? "suspension" : "reactivation", id, motif ? { motif } : undefined);
+  return c.json({ ok: true });
+});
+
+/**
+ * Masquer un compte des classements (comptes de test, d'équipe, ou écartés) : il joue normalement mais
+ * n'apparaît plus dans les classements (général, par jeu, événements) et ne peut plus remporter de titre.
+ * Ses statistiques sont gardées : le rendre visible le remet à sa place.
+ */
+admin.post("/joueurs/:id/classement", async (c) => {
+  const id = c.req.param("id");
+  const b = (await c.req.json().catch(() => ({}))) as { cache?: boolean };
+  const r = await c.env.DB.prepare("UPDATE joueurs SET cache_classement = ? WHERE id = ? AND supprime_le IS NULL").bind(b.cache ? 1 : 0, id).run();
+  if (r.meta.changes !== 1) return c.json({ erreur: "Joueur introuvable." }, 404);
+  await journaliser(c, b.cache ? "classement_masque" : "classement_visible", id);
   return c.json({ ok: true });
 });
 

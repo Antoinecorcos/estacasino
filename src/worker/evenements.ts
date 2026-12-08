@@ -155,23 +155,25 @@ async function vue(db: D1Database, e: Evenement, joueurId: string): Promise<VueE
     const [top, moi] = await db.batch([
       db.prepare(
         `SELECT j.pseudo, j.avatar, ej.valeur FROM evenements_joueurs ej JOIN joueurs j ON j.id = ej.joueur_id
-         WHERE ej.evenement_id = ? AND ej.parties > 0 AND j.suspendu = 0 AND j.supprime_le IS NULL
+         WHERE ej.evenement_id = ? AND ej.parties > 0 AND j.suspendu = 0 AND j.supprime_le IS NULL AND j.cache_classement = 0
          ORDER BY ej.valeur DESC, ej.parties ASC LIMIT 10`,
       ).bind(e.id),
       db.prepare(
-        `SELECT ej.valeur, ej.parties, ej.recompense,
-           (SELECT COUNT(*) + 1 FROM evenements_joueurs x WHERE x.evenement_id = ej.evenement_id AND x.valeur > ej.valeur) AS rang
-         FROM evenements_joueurs ej WHERE ej.evenement_id = ? AND ej.joueur_id = ?`,
+        `SELECT ej.valeur, ej.parties, ej.recompense, j.cache_classement AS cache,
+           (SELECT COUNT(*) + 1 FROM evenements_joueurs x JOIN joueurs jx ON jx.id = x.joueur_id
+            WHERE x.evenement_id = ej.evenement_id AND x.valeur > ej.valeur AND jx.cache_classement = 0) AS rang
+         FROM evenements_joueurs ej JOIN joueurs j ON j.id = ej.joueur_id WHERE ej.evenement_id = ? AND ej.joueur_id = ?`,
       ).bind(e.id, joueurId),
     ]);
-    const m = moi.results[0] as { valeur: number; parties: number; recompense: number | null; rang: number } | undefined;
+    const m = moi.results[0] as { valeur: number; parties: number; recompense: number | null; rang: number; cache: number } | undefined;
     return {
       ...base,
       classement: {
         ...p,
         lignes: (top.results as { pseudo: string; avatar: string; valeur: number }[]).map((l, i) => ({ rang: i + 1, pseudo: l.pseudo, avatar: lireAvatar(l.avatar), valeur: l.valeur })),
         // Un participant est classé dès sa première partie, même en perte (gains nets négatifs).
-        moi: m && m.parties > 0 ? { rang: m.rang, valeur: m.valeur } : null,
+        // Compte masqué des classements par l'équipe : pas de rang affiché.
+        moi: m && m.parties > 0 && !m.cache ? { rang: m.rang, valeur: m.valeur } : null,
         cloture: e.cloture,
         maRecompense: m?.recompense ?? null,
       },
@@ -240,7 +242,7 @@ export async function cloturerClassement(db: D1Database, e: Evenement): Promise<
   const top = await db
     .prepare(
       `SELECT ej.joueur_id FROM evenements_joueurs ej JOIN joueurs j ON j.id = ej.joueur_id
-       WHERE ej.evenement_id = ? AND ej.parties > 0 AND j.suspendu = 0 AND j.supprime_le IS NULL
+       WHERE ej.evenement_id = ? AND ej.parties > 0 AND j.suspendu = 0 AND j.supprime_le IS NULL AND j.cache_classement = 0
        ORDER BY ej.valeur DESC, ej.parties ASC LIMIT ?`,
     )
     .bind(e.id, p.recompenses.length)

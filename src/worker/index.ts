@@ -284,14 +284,18 @@ app.post("/moi/code-secours", async (c) => {
 async function situationSaison(db: D1Database, joueurId: string) {
   const saison = await saisonCourante(db);
   const stats = saison
-    ? await db.prepare("SELECT gains_nets, mains FROM stats_saison WHERE joueur_id = ? AND saison_id = ?").bind(joueurId, saison.id).first<{ gains_nets: number; mains: number }>()
+    ? await db
+        .prepare("SELECT s.gains_nets, s.mains, j.cache_classement FROM stats_saison s JOIN joueurs j ON j.id = s.joueur_id WHERE s.joueur_id = ? AND s.saison_id = ?")
+        .bind(joueurId, saison.id)
+        .first<{ gains_nets: number; mains: number; cache_classement: number }>()
     : null;
   let rang: number | null = null;
-  if (saison && stats && stats.mains >= CLASSEMENT_MIN_PARTIES) {
+  // Compte masqué des classements : pas de rang (ligue selon les gains seulement).
+  if (saison && stats && stats.mains >= CLASSEMENT_MIN_PARTIES && !stats.cache_classement) {
     const r = await db
       .prepare(
         `SELECT COUNT(*) + 1 AS rang FROM stats_saison s JOIN joueurs j ON j.id = s.joueur_id
-         WHERE s.saison_id = ? AND s.mains >= ? AND s.gains_nets > ? AND j.suspendu = 0 AND j.supprime_le IS NULL`,
+         WHERE s.saison_id = ? AND s.mains >= ? AND s.gains_nets > ? AND j.suspendu = 0 AND j.supprime_le IS NULL AND j.cache_classement = 0`,
       )
       .bind(saison.id, CLASSEMENT_MIN_PARTIES, stats.gains_nets)
       .first<{ rang: number }>();
@@ -535,7 +539,7 @@ app.get("/classement", async (c) => {
   const lignes = await c.env.DB.prepare(
     `SELECT j.id, j.pseudo, j.avatar, s.${colGains} AS gains, s.${colParties} AS parties
      FROM stats_saison s JOIN joueurs j ON j.id = s.joueur_id
-     WHERE s.saison_id = ? AND s.${colParties} >= ? AND j.suspendu = 0 AND j.supprime_le IS NULL
+     WHERE s.saison_id = ? AND s.${colParties} >= ? AND j.suspendu = 0 AND j.supprime_le IS NULL AND j.cache_classement = 0
      ORDER BY gains DESC, parties ASC LIMIT 100`,
   )
     .bind(saison.id, minParties)

@@ -22,6 +22,7 @@ interface LigneJoueur {
   solde: number;
   role: string;
   suspendu: number;
+  cache_classement: number;
   cree_le: number;
   supprime_le: number | null;
 }
@@ -61,12 +62,15 @@ const LIBELLES_ACTION: Record<string, string> = {
   rencontre_reglee: "Rencontre réglée",
   rencontre_annulee: "Rencontre annulée",
   reactivation: "Réactivation",
+  classement_masque: "Masqué des classements",
+  classement_visible: "Remis dans les classements",
 };
 
 function statut(j: LigneJoueur): string {
   if (j.supprime_le) return "Supprimé";
   if (j.suspendu) return "Suspendu";
-  return j.role === "admin" ? "Admin" : "Actif";
+  const base = j.role === "admin" ? "Admin" : "Actif";
+  return j.cache_classement ? `${base} · hors classement` : base;
 }
 
 export function Admin() {
@@ -148,6 +152,18 @@ export function Admin() {
       ouvrir(fiche.joueur.id);
       chercher(q);
       recharger();
+    } catch (e) {
+      notifier((e as Error).message, true);
+    }
+  };
+
+  const masquerClassement = async (cache: boolean) => {
+    if (!fiche) return;
+    try {
+      await api(`/admin/joueurs/${fiche.joueur.id}/classement`, { corps: { cache } });
+      notifier(cache ? `${fiche.joueur.pseudo} n'apparaît plus dans les classements.` : `${fiche.joueur.pseudo} est de retour dans les classements.`);
+      ouvrir(fiche.joueur.id);
+      chercher(q);
     } catch (e) {
       notifier((e as Error).message, true);
     }
@@ -265,6 +281,18 @@ export function Admin() {
                             <button type="button" className="btn btn-petit" onClick={() => void suspendre(true)}>Suspendre</button>
                           </>
                         ))}
+                    </div>
+                    <div className="rangee" style={{ gap: 8, alignItems: "center" }}>
+                      {fiche.joueur.cache_classement ? (
+                        <button type="button" className="btn btn-petit btn-contour" onClick={() => void masquerClassement(false)}>Remettre dans les classements</button>
+                      ) : (
+                        <button type="button" className="btn btn-petit" onClick={() => void masquerClassement(true)}>Masquer des classements</button>
+                      )}
+                      <span className="muet" style={{ fontSize: 12, flex: 1, minWidth: 180 }}>
+                        {fiche.joueur.cache_classement
+                          ? "Masqué : il joue normalement mais n'apparaît dans aucun classement et ne peut pas remporter de titre."
+                          : "Le compte joue normalement mais disparaît des classements (général, par jeu, événements) et des titres de fin de saison. Ses gains restent gardés."}
+                      </span>
                     </div>
                     <div className="ajustement-jetons">
                       <span className="surtitre">Ajouter ou retirer des jetons</span>
