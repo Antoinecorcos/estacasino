@@ -26,7 +26,7 @@ import {
   type NiveauPoker,
   POKER_PLACES,
 } from "../shared/regles";
-import { age, COOKIE, fermerSession, joueurConnecte, type JoueurSession, normaliserCodeSecours, nouveauCodeSecours, ouvrirSession } from "./auth";
+import { age, COOKIE, fermerSession, joueurConnecte, type JoueurSession, normaliserCodeSecours, nouveauCodeSecours, ouvrirSession, prolongerSession } from "./auth";
 import { chaineAleatoire, hacherMotDePasse, sha256, verifierMotDePasse } from "./crypto";
 import { aForfait, crediter, crediterAchatJetons, debiter, enregistrerDefi, enregistrerResultat, jourParis, rechargerForfait, saisonCourante, veille } from "./economie";
 import { inscriptionRefusee, noterAppareilSiNouveau, noterEmpreintes } from "./empreintes";
@@ -309,6 +309,7 @@ async function situationSaison(db: D1Database, joueurId: string) {
 app.get("/moi", async (c) => {
   const moi = await exigerJoueur(c);
   if (moi instanceof Response) return moi;
+  await prolongerSession(c);
   await noterAppareilSiNouveau(c, moi.id);
   // Forfait saison : un joueur resté à zéro hors des tables est rechargé à son retour.
   const recharge = await rechargerForfait(c.env.DB, moi.id);

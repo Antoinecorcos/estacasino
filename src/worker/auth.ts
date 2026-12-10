@@ -32,6 +32,29 @@ export async function ouvrirSession(c: Context<{ Bindings: Env }>, joueurId: str
   });
 }
 
+/**
+ * Session glissante : à chaque retour sur le site (au plus une fois par jour), la session repart pour
+ * 30 jours, en base et dans le cookie. Sans cela, tout le monde était déconnecté 30 jours après sa
+ * connexion, même en jouant tous les jours.
+ */
+export async function prolongerSession(c: Context<{ Bindings: Env }>): Promise<void> {
+  const jeton = getCookie(c, COOKIE);
+  if (!jeton || jeton.length !== 64) return;
+  const now = Date.now();
+  const expire = now + DUREE_SESSION_MS;
+  const r = await c.env.DB.prepare("UPDATE sessions SET expire_le = ? WHERE token_hash = ? AND expire_le > ? AND expire_le < ?")
+    .bind(expire, await sha256(jeton), now, expire - 24 * 60 * 60 * 1000)
+    .run();
+  if (r.meta.changes !== 1) return;
+  setCookie(c, COOKIE, jeton, {
+    httpOnly: true,
+    secure: new URL(c.req.url).protocol === "https:",
+    sameSite: "Lax",
+    path: "/",
+    maxAge: DUREE_SESSION_MS / 1000,
+  });
+}
+
 export async function fermerSession(c: Context<{ Bindings: Env }>): Promise<void> {
   const jeton = getCookie(c, COOKIE);
   if (jeton) await c.env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await sha256(jeton)).run();
