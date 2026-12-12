@@ -1034,3 +1034,36 @@ input[type="range"] { accent-color: var(--accent); }
 .parieur.gagne { border-color: rgba(127, 200, 160, 0.6); }
 .parieur.gagne em { color: var(--succes); font-style: normal; font-weight: 700; }
 .parieur.perdu { opacity: 0.6; }
+
+/* ───────── Mode Noël ───────── */
+.neige { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 15; }
+body.noel .entete { box-shadow: 0 1px 0 rgba(226, 182, 90, 0.25); }
+body.noel .entete::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -7px; height: 10px; pointer-events: none;
+  background:
+    radial-gradient(circle at 12px 5px, #e2b65a 0 3px, transparent 3.6px) 0 0 / 96px 10px repeat-x,
+    radial-gradient(circle at 36px 5px, #b3202c 0 3px, transparent 3.6px) 0 0 / 96px 10px repeat-x,
+    radial-gradient(circle at 60px 5px, #f4eee2 0 3px, transparent 3.6px) 0 0 / 96px 10px repeat-x,
+    radial-gradient(circle at 84px 5px, #2f9a6a 0 3px, transparent 3.6px) 0 0 / 96px 10px repeat-x;
+  filter: drop-shadow(0 0 4px rgba(255, 220, 140, 0.55));
+  animation: guirlande 2.4s ease-in-out infinite alternate;
+}
+@keyframes guirlande { from { opacity: 0.55; } to { opacity: 1; } }
+.carte-noel { position: relative; overflow: hidden; display: flex; gap: 18px; align-items: center; padding: 18px 20px;
+  border-color: rgba(226, 182, 90, 0.5);
+  background: radial-gradient(120% 140% at 0% 0%, rgba(179, 32, 44, 0.28), transparent 55%), radial-gradient(100% 120% at 100% 100%, rgba(31, 100, 70, 0.3), transparent 60%), var(--ardoise); }
+.carte-noel-deco { flex: none; }
+.sapin-etoile { transform-origin: 40px 7px; animation: etoile 2.6s ease-in-out infinite; }
+.sapin-boule { animation: boule 1.8s ease-in-out infinite alternate; }
+@keyframes etoile { 50% { transform: scale(1.18); filter: drop-shadow(0 0 4px #ffe6a0); } }
+@keyframes boule { from { opacity: 0.45; } to { opacity: 1; } }
+.noel-fond { background: radial-gradient(90% 70% at 50% 30%, rgba(179, 32, 44, 0.22), transparent 70%), rgba(6, 7, 8, 0.94); }
+.noel-fond .neige { z-index: 0; }
+.noel-apercus { display: flex; gap: 18px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.noel-apercus .avatar { border-radius: 50%; box-shadow: 0 0 0 2px rgba(226, 182, 90, 0.6), 0 10px 30px rgba(0, 0, 0, 0.5); }
+.noel-theme { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.noel-theme .apercu-theme { width: 140px; }
+.noel-liste { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.noel-liste li { font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(226, 182, 90, 0.4); color: var(--accent-clair); }
+@media (max-width: 520px) { .carte-noel-deco { display: none; } }
+@media (prefers-reduced-motion: reduce) { body.noel .entete::after, .sapin-etoile, .sapin-boule { animation: none; } }

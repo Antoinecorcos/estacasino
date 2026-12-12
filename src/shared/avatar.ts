@@ -18,11 +18,14 @@ export interface Piece {
   nom: string;
   gratuit: boolean;
   couleur?: string; // pour peau, couleurCheveux, fond
+  /** Pièce offerte pendant un mode saisonnier (Noël) : jamais vendue en boutique. */
+  saisonnier?: boolean;
 }
 
 const p = (categorie: Categorie, id: string, nom: string, gratuit: boolean, couleur?: string): Piece => ({
   categorie, id, nom, gratuit, couleur,
 });
+const offerteNoel = (categorie: Categorie, id: string, nom: string): Piece => ({ categorie, id, nom, gratuit: false, saisonnier: true });
 
 export const PIECES: Piece[] = [
   p("peau", "p1", "Porcelaine", true, "#F3D3B8"),
@@ -56,6 +59,7 @@ export const PIECES: Piece[] = [
   p("tenue", "robe_soiree", "Robe du soir", false),
   p("tenue", "gilet_croupier", "Gilet de croupier", false),
   p("tenue", "veste_velours", "Veste de velours", false),
+  offerteNoel("tenue", "pull_noel", "Pull de Noël"),
 
   p("accessoire", "aucun", "Aucun", true),
   p("accessoire", "lunettes_rondes", "Lunettes rondes", true),
@@ -66,6 +70,7 @@ export const PIECES: Piece[] = [
   p("accessoire", "collier_perles", "Collier de perles", false),
   p("accessoire", "casquette", "Casquette en tweed", false),
   p("accessoire", "creoles", "Créoles en laiton", false),
+  offerteNoel("accessoire", "bonnet_noel", "Bonnet de Noël"),
 
   p("fond", "ardoise", "Ardoise", true, "#1E2326"),
   p("fond", "feutre", "Feutre", true, "#0F3D31"),

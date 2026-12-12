@@ -13,6 +13,8 @@ export interface Theme {
   accent: string;
   accentClair: string;
   dos: string; // fond du dos des cartes
+  /** Thème offert pendant un mode saisonnier (Noël) : jamais vendu en boutique. */
+  saisonnier?: boolean;
 }
 
 export const THEMES: Theme[] = [
@@ -55,6 +57,15 @@ export const THEMES: Theme[] = [
     gratuit: false,
     feutre: "#24282B", feutreCentre: "#3C4246", feutreBord: "#101214",
     bois: "#0B0B0C", accent: "#E2BE5E", accentClair: "#F2DC9C", dos: "#1C1F22",
+  },
+  {
+    id: "noel",
+    nom: "Noël",
+    description: "Vert sapin, rouge baie et or. Offert pour les fêtes.",
+    gratuit: false,
+    saisonnier: true,
+    feutre: "#123B2A", feutreCentre: "#1F6446", feutreBord: "#071C13",
+    bois: "#4A1218", accent: "#E2B65A", accentClair: "#F3DCA0", dos: "#7E1A24",
   },
 ];
 

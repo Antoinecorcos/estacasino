@@ -46,4 +46,6 @@ export interface Moi {
   };
   /** Présent seulement quand l'option « paris sportifs » est activée pour ce joueur. */
   paris?: boolean;
+  /** Mode Noël en cours (test : aperçu réservé aux admins ; cadeau : cadeaux offerts à l'instant). */
+  noel?: { test: boolean; fin: number; cadeau: boolean };
 }

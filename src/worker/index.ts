@@ -39,7 +39,9 @@ import { admin } from "./admin";
 import { notifications, tacheNotifications } from "./notifications";
 import { badgesSaisonPrecedente, bilanSaisonPour, palmaresRecent, tacheSaisons } from "./saisons";
 import { CLASSEMENT_MIN_PARIS } from "../shared/paris";
+import { noelPour, offrirCadeauxNoel } from "./noel";
 import { paris, parisVisibles, visibiliteParis } from "./paris";
+import { CADEAUX_NOEL } from "../shared/noel";
 import { tacheParisFoot } from "./foot";
 import { boosts, evenements, evenementsPour, tacheEvenements } from "./evenements";
 import { lireDefis, progresserDefis } from "./defis";
@@ -324,6 +326,13 @@ app.get("/moi", async (c) => {
   const { saison, gains, parties, rang, ligue } = await situationSaison(c.env.DB, moi.id);
   const suivante = ligueSuivante(ligue);
   const inventaire = await c.env.DB.prepare("SELECT piece FROM inventaire WHERE joueur_id = ?").bind(moi.id).all<{ piece: string }>();
+  // Mode Noël : thème et pièces d'avatar offerts une fois, à la première connexion pendant la période.
+  const noel = await noelPour(c.env.DB, moi.role);
+  let cadeauNoel = false;
+  if (noel.actif && CADEAUX_NOEL.some((p) => !inventaire.results.some((x) => x.piece === p))) {
+    cadeauNoel = await offrirCadeauxNoel(c.env.DB, moi.id);
+    for (const p of CADEAUX_NOEL) if (!inventaire.results.some((x) => x.piece === p)) inventaire.results.push({ piece: p });
+  }
 
   const aujourdHui = jourParis();
   const bonusDispo = j?.bonus_dernier !== aujourdHui;
@@ -350,6 +359,8 @@ app.get("/moi", async (c) => {
     ...(bilanSaison ? { bilanSaison } : {}),
     // Paris sportifs : n'apparaît que lorsque l'option est activée pour ce joueur.
     ...((await parisVisibles(c.env.DB, moi.role)) ? { paris: true } : {}),
+    // Mode Noël : n'apparaît que pendant la période (ou en aperçu pour les admins).
+    ...(noel.actif ? { noel: { test: noel.test, fin: noel.fin, cadeau: cadeauNoel } } : {}),
   });
 });
 

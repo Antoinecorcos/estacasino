@@ -160,6 +160,21 @@ function Tenue({ id, peau }: { id: string; peau: string }) {
           <path d="M84 104 L92 104" stroke={LAITON} strokeWidth="1.2" strokeLinecap="round" />
         </g>
       );
+    case "pull_noel":
+      return (
+        <g>
+          <path d={BUSTE} fill="#9B1C27" />
+          <path d="M48 81 Q60 88 72 81 L72 89 Q60 96 48 89 Z" fill="#7A121C" />
+          <path d="M50 86 Q60 91 70 86" stroke="#B83340" strokeWidth="0.8" fill="none" />
+          <path d="M22 103 Q60 96 98 103 L100 111 Q60 104 20 111 Z" fill="#F4EEE2" />
+          <path d="M28 108 L32 104 L36 108 L40 104 L44 108 L48 104 L52 108 L56 104 L60 108 L64 104 L68 108 L72 104 L76 108 L80 104 L84 108 L88 104 L92 108" stroke="#1F6446" strokeWidth="1.4" fill="none" strokeLinejoin="round" />
+          <path d="M60 112 L55 119 L65 119 Z" fill="#1F6446" />
+          <circle cx="60" cy="111.2" r="1.1" fill={LAITON} />
+          <g stroke="#F4EEE2" strokeWidth="0.9" strokeLinecap="round">
+            <path d="M34 115 L34 119 M32 117 L36 117 M86 115 L86 119 M84 117 L88 117" />
+          </g>
+        </g>
+      );
     default: // col roulé
       return (
         <g>
@@ -240,6 +255,17 @@ function Accessoire({ id }: { id: string }) {
           <path d="M38 40 Q60 31 82 38 Q80 44 60 43 Q42 44 38 40 Z" fill="#574634" />
           <path d="M47 27 L49 33 M55 23 L56 30 M64 22 L64 29 M72 25 L71 31" stroke="#7D6950" strokeWidth="0.8" />
           <circle cx="61" cy="20.5" r="1.7" fill="#574634" />
+        </g>
+      );
+    case "bonnet_noel":
+      return (
+        <g>
+          <path d="M41 34 C41 18 52 9 66 10 C78 11 87 20 92 36 L86 38 C82 29 77 24 72 23 C75 27 77 31 78 34 Z" fill="#B3202C" />
+          <path d="M66 10 C78 11 87 20 92 36 L88 37 C84 26 78 18 68 14 Z" fill="#8E1520" opacity="0.7" />
+          <rect x="38.5" y="29.5" width="43" height="9" rx="4.5" fill="#F4EEE2" />
+          <path d="M42 34 Q60 31 78 34" stroke="#DCD4C4" strokeWidth="0.8" fill="none" />
+          <circle cx="90" cy="39" r="5" fill="#F4EEE2" />
+          <circle cx="88.5" cy="37.5" r="1.6" fill="#fff" opacity="0.8" />
         </g>
       );
     case "creoles":

@@ -8,6 +8,8 @@ import { type TypeEvenement, validerParams, type Visibilite } from "../shared/ev
 import { cloturerClassement, lireLigne, oublierEvenements } from "./evenements";
 import { distribuerRecompensesSaison, validerRecompenses } from "./saisons";
 import type { Choix, Rencontre, VisibiliteParis } from "../shared/paris";
+import { ecrireNoel, lireNoel } from "./noel";
+import type { ConfigNoel } from "../shared/noel";
 import { annulerRencontre, changerVisibiliteParis, lireSaisieRencontre, reglerRencontre, visibiliteParis } from "./paris";
 import { dernierBilan, etatCompte, journalApi, rafraichirCotes, requetesDuJour, selectionnerJour } from "./foot";
 import { jourParis } from "./economie";
@@ -152,6 +154,23 @@ admin.post("/joueurs/:id/classement", async (c) => {
   const r = await c.env.DB.prepare("UPDATE joueurs SET cache_classement = ? WHERE id = ? AND supprime_le IS NULL").bind(b.cache ? 1 : 0, id).run();
   if (r.meta.changes !== 1) return c.json({ erreur: "Joueur introuvable." }, 404);
   await journaliser(c, b.cache ? "classement_masque" : "classement_visible", id);
+  return c.json({ ok: true });
+});
+
+// ───────── Mode Noël ─────────
+
+admin.get("/noel", async (c) => c.json(await lireNoel(c.env.DB)));
+
+admin.post("/noel", async (c) => {
+  const b = (await c.req.json().catch(() => ({}))) as Partial<ConfigNoel>;
+  if (!b.etat || !["off", "admins", "tous"].includes(b.etat)) return c.json({ erreur: "État invalide." }, 400);
+  const debut = Number(b.debut);
+  const fin = Number(b.fin);
+  if (!Number.isFinite(debut) || !Number.isFinite(fin) || fin <= debut) return c.json({ erreur: "La fin doit être après le début." }, 400);
+  if (fin - debut > 62 * 86_400_000) return c.json({ erreur: "Deux mois au plus." }, 400);
+  await ecrireNoel(c.env.DB, { etat: b.etat, debut, fin });
+  const date = (ms: number) => new Date(ms).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+  await journaliser(c, "mode_noel", null, { motif: `${b.etat === "off" ? "désactivé" : b.etat === "admins" ? "aperçu admins" : "activé"} · ${date(debut)} → ${date(fin)}` });
   return c.json({ ok: true });
 });
 

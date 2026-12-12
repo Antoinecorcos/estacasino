@@ -97,7 +97,7 @@ export function Profil() {
                 <div key={cat.id} className="pile" style={{ gap: 8 }}>
                   <h2 className="surtitre">{cat.nom}</h2>
                   <div className="choix-pieces">
-                    {PIECES.filter((p) => p.categorie === cat.id).map((p) => {
+                    {PIECES.filter((p) => p.categorie === cat.id && (!p.saisonnier || moi.noel || possede(cat.id, p.id))).map((p) => {
                       const dispo = p.gratuit || possede(cat.id, p.id);
                       return (
                         <button
@@ -106,12 +106,13 @@ export function Profil() {
                           className="choix-piece"
                           aria-pressed={config[cat.id] === p.id}
                           disabled={!dispo}
-                          title={dispo ? undefined : "Disponible dans la boutique"}
+                          title={dispo ? undefined : p.saisonnier ? "Offert pendant les fêtes" : "Disponible dans la boutique"}
                           onClick={() => setConfig({ ...config, [cat.id]: p.id })}
                         >
                           {p.couleur && <span className="pastille-couleur" style={{ background: p.couleur }} />}
                           {p.nom}
-                          {!dispo && <span className="muet" style={{ fontSize: 12 }}>· boutique</span>}
+                          {p.saisonnier && dispo && <span aria-hidden="true"> 🎄</span>}
+                          {!dispo && <span className="muet" style={{ fontSize: 12 }}>· {p.saisonnier ? "fêtes" : "boutique"}</span>}
                         </button>
                       );
                     })}
@@ -134,14 +135,14 @@ export function Profil() {
               </p>
             </div>
             <div className="choix-themes">
-              {THEMES.map((t) => {
+              {THEMES.filter((t) => !t.saisonnier || moi.noel || moi.inventaire.includes(`theme:${t.id}`)).map((t) => {
                 const dispo = t.gratuit || moi.inventaire.includes(`theme:${t.id}`);
                 return (
                   <button key={t.id} type="button" className="choix-theme" aria-pressed={moi.theme === t.id} disabled={!dispo} onClick={() => void choisirTheme(t.id)}>
                     <ApercuTheme theme={t} />
                     <span>
                       {t.nom}
-                      {!dispo && <span className="muet" style={{ fontSize: 12 }}> · boutique</span>}
+                      {!dispo && <span className="muet" style={{ fontSize: 12 }}> · {t.saisonnier ? "fêtes" : "boutique"}</span>}
                     </span>
                   </button>
                 );

@@ -4,6 +4,7 @@ import { trouverProduit } from "../../shared/boutique";
 import { formatJetons, formatPrix } from "../../shared/regles";
 import { api } from "../api";
 import { AdminEvenements } from "../components/AdminEvenements";
+import { AdminNoel } from "../components/AdminNoel";
 import { AdminParis } from "../components/AdminParis";
 import { Avatar } from "../components/Avatar";
 import { Page } from "../components/Elements";
@@ -64,6 +65,7 @@ const LIBELLES_ACTION: Record<string, string> = {
   reactivation: "Réactivation",
   classement_masque: "Masqué des classements",
   classement_visible: "Remis dans les classements",
+  mode_noel: "Mode Noël",
 };
 
 function statut(j: LigneJoueur): string {
@@ -353,6 +355,8 @@ export function Admin() {
         </div>
 
         <AdminEvenements apres={recharger} />
+
+        <AdminNoel />
 
         <AdminParis />
 

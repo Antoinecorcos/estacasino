@@ -111,6 +111,10 @@ npm run reset-password -- <pseudo>
 
 Le script écrit un mot de passe provisoire dans la base en ligne et l'affiche ; transmettez-le au joueur. Ajoutez `--local` pour la base de développement. Plus simple : le bouton « Mot de passe provisoire » de l'espace admin.
 
+### Mode Noël (espace Admin → « Mode Noël »)
+
+Interrupteur **Désactivé / Aperçu (admins) / Activé** et période (par défaut du 20 décembre 2026 à 00 h au 7 janvier 2027 à 00 h, heure de Paris). « Activé » avant le début : les admins le voient déjà, les joueurs à partir de la date de début ; tout s'arrête seul à la fin. Pendant la période : neige légère (hors tables de jeu, chaque joueur peut l'arrêter depuis la carte du lobby), guirlande sous l'en-tête, carte « fêtes » dans le lobby (compte à rebours jusqu'à Noël, puis « Bonne année »). À sa première visite, chaque joueur reçoit le **thème de table « Noël »**, un **bonnet** et un **pull de Noël** pour son avatar (inventaire, origine « noel ») : une fenêtre propose de tout enfiler d'un clic. Ces pièces ne sont jamais vendues en boutique et restent acquises après les fêtes. Aucun effet sur le jeu ni les jetons. Code : `src/shared/noel.ts`, `src/worker/noel.ts`, `src/client/components/Noel.tsx`.
+
 ### Événements (espace Admin → « Événements »)
 
 Trois types proposés dans l'Admin (un quatrième, le calendrier, est en réserve) :

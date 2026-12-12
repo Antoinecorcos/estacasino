@@ -15,6 +15,7 @@ import { DefisDuJour } from "../components/Defis";
 import { InvitationRappels } from "../components/Rappels";
 import { EvenementsLobby } from "../components/Evenements";
 import { PalmaresLobby } from "../components/Palmares";
+import { CarteNoelLobby } from "../components/Noel";
 import { MiniMachine, MiniParis, MiniRoue } from "../components/Vignettes";
 import { BadgeLigue } from "../components/Ligue";
 import { Carte, Page } from "../components/Elements";
@@ -91,7 +92,7 @@ export function Lobby() {
               {salutation()}, {moi.pseudo}.
             </h1>
             <p className="italique accent" style={{ fontSize: 18 }}>
-              Le croupier a déjà mélangé. Deux fois, par précaution.
+              {moi.noel ? "Le croupier a sorti son bonnet. Les cartes, elles, restent sérieuses." : "Le croupier a déjà mélangé. Deux fois, par précaution."}
             </p>
           </div>
           <div className="rangee" style={{ gap: 12 }}>
@@ -129,6 +130,7 @@ export function Lobby() {
 
         <div className="rangee" style={{ gap: 24, alignItems: "flex-start" }}>
           <section className="pile" style={{ gap: 14, flex: "999 1 560px", minWidth: 0 }}>
+            <CarteNoelLobby />
             <PalmaresLobby />
             <EvenementsLobby />
             <h2 className="surtitre">Les tables</h2>

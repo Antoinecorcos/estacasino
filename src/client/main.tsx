@@ -2,6 +2,7 @@ import React, { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { Entete, Pied } from "./components/Elements";
 import { BilanSaison } from "./components/BilanSaison";
+import { AmbianceNoel, CadeauNoel } from "./components/Noel";
 import { TutoInstallation } from "./components/TutoInstallation";
 import { BandeauEvenement } from "./components/Evenements";
 import { initialiserInstallation } from "./installation";
@@ -94,6 +95,8 @@ createRoot(document.getElementById("root")!).render(
       <Pied />
       <TutoInstallation />
       <BilanSaison />
+      <AmbianceNoel />
+      <CadeauNoel />
     </SessionProvider>
   </StrictMode>,
 );

@@ -127,7 +127,7 @@ export const PRODUITS: Produit[] = [
   accessoire("collier_perles", "Collier de perles", "Un rang de perles nacrées.", { peau: "p3", cheveux: "chignon", couleurCheveux: "chatain", tenue: "chemise" }),
   accessoire("casquette", "Casquette en tweed", "Gavroche, mais chic.", { peau: "p2", couleurCheveux: "roux" }),
   accessoire("creoles", "Créoles en laiton", "Elles captent toute la lumière de la salle.", { peau: "p6", cheveux: "boucles", couleurCheveux: "noir" }),
-  ...THEMES.filter((t) => !t.gratuit).map(
+  ...THEMES.filter((t) => !t.gratuit && !t.saisonnier).map(
     (t): Produit => ({
       id: `theme_${t.id}`,
       type: "theme",
